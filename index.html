@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>카드 짝 맞추기</title>
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700;900&display=swap');
+:root{--bg:#F0FFFE;--bg-grd:linear-gradient(145deg,#CCFBF1 0%,#F0FFFE 45%,#FFF1F2 100%);--sur:#fff;--sur2:#CCFBF1;--bor:#99F6E4;--bor2:#5EEAD4;--txt:#0F3D38;--sub:#0F766E;--mut:#2DD4BF;--acc:#0D9488;--grad:linear-gradient(135deg,#2DD4BF,#0D9488);--c1:linear-gradient(145deg,#0F3D38,#0F5C55);--c2:linear-gradient(145deg,#0F5C55,#0D9488);--cb:#2DD4BF;}
+*{box-sizing:border-box;}
+body{margin:0;background:var(--bg-grd);transition:background .4s;}
+::-webkit-scrollbar{width:4px;}::-webkit-scrollbar-track{background:var(--bg);}::-webkit-scrollbar-thumb{background:var(--bor2);border-radius:3px;}
+input,select,textarea{outline:none;font-family:'Noto Sans KR',sans-serif;}
+input:focus,select:focus{border-color:var(--acc)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 15%,transparent)!important;}
+.bh{transition:all .18s!important;cursor:pointer;}.bh:hover{opacity:.84;transform:translateY(-1px) scale(1.02);}.bh:active{transform:scale(.98);}
+.dlbh:hover{background:#EF444415!important;border-color:#EF4444!important;color:#EF4444!important;}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-10px)}40%{transform:translateX(10px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+@keyframes popIn{0%{transform:scale(.7);opacity:0}70%{transform:scale(1.07)}100%{transform:scale(1);opacity:1}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes slideDown{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes bgPulse{0%,100%{opacity:.5}50%{opacity:1}}
+@keyframes cSplitL{0%,18%,82%,100%{transform:rotate(0deg)}42%,58%{transform:rotate(-24deg)}}
+@keyframes cSplitR{0%,18%,82%,100%{transform:rotate(0deg)}42%,58%{transform:rotate(24deg)}}
+@keyframes bgCardFlip{0%,35%{transform:rotateY(0deg)}50%,85%{transform:rotateY(180deg)}100%{transform:rotateY(0deg)}}
+@keyframes timerPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@keyframes countIn{0%{transform:scale(1.4);opacity:0}100%{transform:scale(1);opacity:1}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useRef}=React;
+
+// ─── 팀 색상
+const TC=['#FF6B6B','#4ECDC4','#FFD93D','#6BCB77','#C77DFF','#FF9A3C','#4D96FF','#FF6EC7'];
+const TD=['#CC2E2E','#1A9C95','#B38B00','#2D8B3A','#9C3FCC','#CC6500','#1A5FCC','#CC2E9C'];
+
+// ─── CSS변수 참조
+const BG='var(--bg)',SUR='var(--sur)',SUR2='var(--sur2)',BOR='var(--bor)',BOR2='var(--bor2)';
+const TXT='var(--txt)',SUB='var(--sub)',MUT='var(--mut)';
+const FF="'Noto Sans KR',sans-serif",FFT="'Black Han Sans',sans-serif";
+const SK='cgame_html_v2',TK='cgame_theme_v1',SK2='cgame_single_records_v1';
+const CARD_NUMS=['①','②','③','④','⑤','⑥','⑦','⑧','⑨','⑩','⑪','⑫','⑬','⑭','⑮','⑯','⑰','⑱','⑲','⑳','㉑','㉒','㉓','㉔','㉕','㉖','㉗','㉘','㉙','㉚','㉛','㉜','㉝','㉞','㉟','㊱','㊲','㊳','㊴','㊵','㊶','㊷','㊸','㊹','㊺','㊻','㊼','㊽','㊾','㊿'];
+// 카드 앞면: A카드(왼쪽) / B카드(오른쪽) 구분 색상 [배경, 테두리, 텍스트]
+var CARD_SIDE_COLOR={
+  a:['linear-gradient(145deg,#DBEAFE,#BFDBFE)','#3B82F6','#1E3A5F'],
+  b:['linear-gradient(145deg,#FCE7F3,#FBCFE8)','#EC4899','#6B1042'],
+};
+let _u=0; const uid=()=>`${Date.now()}_${++_u}`;
+
+// ─── 테마 (라이트 / 다크)
+const THEMES={
+  light:{name:'라이트',icon:'☀️',BG:'#F0FFFE',BGGRD:'linear-gradient(145deg,#CCFBF1 0%,#F0FFFE 45%,#FFF1F2 100%)',SUR:'#FFFFFF',SUR2:'#CCFBF1',BOR:'#99F6E4',BOR2:'#5EEAD4',TXT:'#0F3D38',SUB:'#0F766E',MUT:'#2DD4BF',ACC:'#0D9488',GRAD:'linear-gradient(135deg,#2DD4BF,#0D9488)',C1:'linear-gradient(145deg,#0F3D38,#0F5C55)',C2:'linear-gradient(145deg,#0F5C55,#0D9488)',CB:'#2DD4BF'},
+  dark: {name:'다크',  icon:'🌙',BG:'#0D1117',BGGRD:'linear-gradient(145deg,#0D1117 0%,#111827 50%,#0D1117 100%)',SUR:'#161B22',SUR2:'#1C2333',BOR:'#21262D',BOR2:'#30363D',TXT:'#F0F6FF',SUB:'#94A3B8',MUT:'#4B5563',ACC:'#6366F1',GRAD:'linear-gradient(135deg,#6366F1,#4F46E5)',C1:'linear-gradient(145deg,#312e81,#4c1d95)',C2:'linear-gradient(145deg,#3730A3,#5B21B6)',CB:'#4F46E5'},
+};
+
+function applyTheme(key){
+  const t=THEMES[key]||THEMES.light;
+  const r=document.documentElement.style;
+  r.setProperty('--bg',t.BG);r.setProperty('--bg-grd',t.BGGRD);
+  r.setProperty('--sur',t.SUR);r.setProperty('--sur2',t.SUR2);
+  r.setProperty('--bor',t.BOR);r.setProperty('--bor2',t.BOR2);r.setProperty('--txt',t.TXT);
+  r.setProperty('--sub',t.SUB);r.setProperty('--mut',t.MUT);r.setProperty('--acc',t.ACC);
+  r.setProperty('--grad',t.GRAD);r.setProperty('--c1',t.C1);r.setProperty('--c2',t.C2);r.setProperty('--cb',t.CB);
+  document.body.style.background=t.BGGRD;
+}
+
+// ─── CSV
+function exportCSV(deck){
+  const e=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const rows=[[e('묶음이름'),e(deck.name),e(''),e('')].join(','),[e('카드A타입'),e('카드A내용'),e('카드B타입'),e('카드B내용')].join(','),
+    ...deck.cards.map(c=>[e(c.a.type),e(c.a.type==='image'?'(이미지)':c.a.content),e(c.b.type),e(c.b.type==='image'?'(이미지)':c.b.content)].join(','))].join('\r\n');
+  const a=Object.assign(document.createElement('a'),{href:URL.createObjectURL(new Blob(['\uFEFF'+rows],{type:'text/csv'})),download:deck.name+'.csv'});
+  document.body.appendChild(a);a.click();setTimeout(()=>{document.body.removeChild(a);URL.revokeObjectURL(a.href)},200);
+}
+function parseCSV(text){
+  const pl=l=>{const cols=[];let cur='',q=false;for(let i=0;i<l.length;i++){const ch=l[i];if(ch==='"'){if(q&&l[i+1]==='"'){cur+='"';i++;}else q=!q;}else if(ch===','&&!q){cols.push(cur);cur='';}else cur+=ch;}cols.push(cur);return cols;};
+  const rows=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(l=>l.trim()).map(pl);
+  let name='불러온 묶음';
+  const data=rows.filter(r=>{if(r[0]==='묶음이름'){name=r[1]||name;return false;}return r[0]!=='카드A타입'&&r.length>=4&&(r[1]||r[3]);});
+  return{id:uid(),name,cards:data.map(r=>({id:uid(),a:{type:'text',content:r[1]||''},b:{type:'text',content:r[3]||''}}))};
+}
+const readFile=(f,m)=>new Promise((res,rej)=>{const r=new FileReader();r.onload=e=>res(e.target.result);r.onerror=()=>rej();m==='dataurl'?r.readAsDataURL(f):r.readAsText(f,'utf-8');});
+
+// ─── 스타일 헬퍼
+const inp=x=>({width:'100%',background:BG,border:'1px solid var(--bor2)',borderRadius:'8px',padding:'9px 12px',color:TXT,fontFamily:FF,fontSize:'0.9rem',transition:'all .2s',...x});
+const btn=(bg,x)=>Object.assign({background:bg||'var(--grad)',border:'none',borderRadius:'10px',padding:'11px 22px',color:'white',fontWeight:700,fontFamily:FF,fontSize:'0.88rem',cursor:'pointer'},x||{});
+const gBtn=x=>Object.assign({background:'transparent',border:'1px solid var(--bor2)',borderRadius:'10px',padding:'9px 18px',color:SUB,fontFamily:FF,fontSize:'0.88rem',cursor:'pointer',transition:'all .2s'},x||{});
+const card=x=>Object.assign({background:SUR,borderRadius:'14px',border:'1px solid var(--bor)',padding:'18px',transition:'background .3s,border .3s'},x||{});
+
+const DEMO={id:'demo01',name:'영어 단어 기초',cards:[['사과','Apple'],['바나나','Banana'],['고양이','Cat'],['개','Dog'],['학교','School'],['책','Book'],['물','Water'],['집','House'],['나무','Tree'],['꽃','Flower'],['하늘','Sky'],['바다','Sea'],['친구','Friend'],['선생님','Teacher'],['공부','Study'],['음악','Music']].map(([a,b])=>({id:uid(),a:{type:'text',content:a},b:{type:'text',content:b}}))};
+
+// ═══════════════════════════════
+// APP
+// ═══════════════════════════════
+function App(){
+  const [screen,setScreen]=useState('home');
+  const [decks,setDecks]=useState(()=>{try{const s=localStorage.getItem(SK);if(s){const d=JSON.parse(s);if(d&&d.length)return d;}}catch(e){}return[DEMO];});
+  const [editDeck,setEditDeck]=useState(null);
+  const [gameConfig,setGameConfig]=useState(null);
+  const [round,setRound]=useState(1);
+  const [histories,setHistories]=useState([]);
+  const [lastScores,setLastScores]=useState(null);
+  const [singleConfig,setSingleConfig]=useState(null);
+  const [singleResult,setSingleResult]=useState(null);
+  const [singleRecords,setSingleRecords]=useState(()=>{try{const s=localStorage.getItem(SK2);return s?JSON.parse(s):[];}catch(e){return[];}});
+  const [themeKey,setThemeKey]=useState(()=>{try{return localStorage.getItem(TK)||'light';}catch(e){return'light';}});
+  const cfgRef=useRef(null),histRef=useRef([]);
+
+  useEffect(()=>{applyTheme(themeKey);},[]);
+  useEffect(()=>{try{localStorage.setItem(SK,JSON.stringify(decks));}catch(e){};},[decks]);
+
+  const changeTheme=key=>{setThemeKey(key);applyTheme(key);try{localStorage.setItem(TK,key);}catch(e){}};
+  const saveDeck=d=>setDecks(p=>p.some(x=>x.id===d.id)?p.map(x=>x.id===d.id?d:x):[...p,d]);
+  const delDeck=id=>setDecks(p=>p.filter(d=>d.id!==id));
+  const launchGame=cfg=>{cfgRef.current=cfg;histRef.current=[];setGameConfig(cfg);setHistories([]);setRound(1);setScreen('game');};
+  const handleRoundEnd=scores=>{
+    const hist=[...histRef.current,scores];histRef.current=hist;setHistories(hist);setLastScores(scores);
+    if(hist.length>=(cfgRef.current&&cfgRef.current.totalRounds))setTimeout(()=>setScreen('final'),300);
+    else setTimeout(()=>setScreen('roundEnd'),300);
+  };
+  const totalScores=()=>histRef.current.reduce((a,rs)=>a.map((v,i)=>v+rs[i]),Array((gameConfig&&gameConfig.teamCount)||2).fill(0));
+
+  const launchSingle=cfg=>{setSingleConfig(cfg);setScreen('singleGame');};
+  const handleSingleEnd=(success,elapsed)=>{
+    const rec={id:uid(),deckId:singleConfig.deckId,deckName:singleConfig.deckName,
+      cardsPerRound:singleConfig.cardsPerRound,timeLimit:singleConfig.timeLimit,
+      nickname:singleConfig.nickname||'익명',
+      success,elapsed:success?elapsed:null,date:new Date().toISOString()};
+    const next=[rec,...singleRecords];
+    setSingleRecords(next);setSingleResult({success,elapsed,config:singleConfig});
+    try{localStorage.setItem(SK2,JSON.stringify(next));}catch(e){}
+    setScreen('singleResult');
+  };
+  const clearSingleRecords=()=>{setSingleRecords([]);try{localStorage.removeItem(SK2);}catch(e){}};
+
+  if(screen==='home') return <HomeScreen onStart={()=>setScreen('gameSetup')} onSingle={()=>setScreen('singleSetup')} onRecords={()=>setScreen('singleRecords')} onCards={()=>setScreen('cardSetup')} themeKey={themeKey} onTheme={changeTheme}/>;
+  if(screen==='gameSetup') return <GameSetupScreen decks={decks} onBack={()=>setScreen('home')} onStart={launchGame}/>;
+  if(screen==='cardSetup') return <CardSetupScreen decks={decks} onBack={()=>setScreen('home')}
+    onNew={()=>{setEditDeck({id:uid(),name:'새 카드 묶음',cards:[],_new:true});setScreen('deckEdit');}}
+    onEdit={d=>{setEditDeck(JSON.parse(JSON.stringify(d)));setScreen('deckEdit');}} onDelete={delDeck}/>;
+  if(screen==='deckEdit')  return <DeckEditScreen deck={editDeck} onBack={()=>setScreen('cardSetup')} onSave={d=>{saveDeck(d);setScreen('cardSetup');}}/>;
+  if(screen==='game'&&gameConfig){
+    const roundCfg=(gameConfig.rounds&&gameConfig.rounds[round-1])||{deckId:gameConfig.deckId,cardsPerRound:gameConfig.cardsPerRound||4};
+    const deck=decks.find(d=>d.id===roundCfg.deckId);
+    return <GameScreen config={gameConfig} round={round} deck={deck} cardsPerRound={roundCfg.cardsPerRound} cumulative={totalScores()} onRoundEnd={handleRoundEnd} onAbort={()=>setScreen('home')}/>;
+  }
+  if(screen==='roundEnd')  return <RoundEndScreen config={gameConfig} round={round} lastScores={lastScores} history={histories} onContinue={()=>{setRound(r=>r+1);setScreen('game');}} onAbort={()=>setScreen('home')}/>;
+  if(screen==='final')     return <FinalScreen config={gameConfig} history={histories} onHome={()=>setScreen('home')} onAgain={()=>launchGame(gameConfig)}/>;
+  if(screen==='singleSetup') return <SingleSetupScreen decks={decks} onBack={()=>setScreen('home')} onStart={launchSingle}/>;
+  if(screen==='singleGame'&&singleConfig) return <SingleGameScreen config={singleConfig} decks={decks} onEnd={handleSingleEnd} onAbort={()=>setScreen('home')}/>;
+  if(screen==='singleResult'&&singleResult) return <SingleResultScreen result={singleResult} records={singleRecords} onRetry={()=>launchSingle(singleConfig)} onSetup={()=>setScreen('singleSetup')} onHome={()=>setScreen('home')}/>;
+  if(screen==='singleRecords') return <SingleRecordsScreen records={singleRecords} decks={decks} onBack={()=>setScreen('home')} onClear={clearSingleRecords}/>;
+  return <HomeScreen onStart={()=>setScreen('gameSetup')} onSingle={()=>setScreen('singleSetup')} onRecords={()=>setScreen('singleRecords')} onCards={()=>setScreen('cardSetup')} themeKey={themeKey} onTheme={changeTheme}/>;
+}
+
+// ═══════════════════════════════
+// HOME
+// ═══════════════════════════════
+const BG_CARDS=[
+  {x:4,  y:5,  w:56, rot:-15, delay:0,   dur:6.2},
+  {x:28, y:2,  w:46, rot:8,   delay:2.1, dur:7.8},
+  {x:68, y:3,  w:52, rot:-22, delay:0.9, dur:6.6},
+  {x:88, y:7,  w:48, rot:17,  delay:3.4, dur:5.8},
+  {x:2,  y:44, w:50, rot:12,  delay:1.5, dur:8.1},
+  {x:91, y:40, w:54, rot:-8,  delay:0.4, dur:7.0},
+  {x:7,  y:78, w:44, rot:-20, delay:2.8, dur:6.4},
+  {x:35, y:85, w:50, rot:6,   delay:1.1, dur:7.3},
+  {x:62, y:82, w:46, rot:-14, delay:3.7, dur:5.6},
+  {x:85, y:76, w:52, rot:19,  delay:0.6, dur:8.5},
+];
+
+function HomeScreen({onStart,onSingle,onRecords,onCards,themeKey,onTheme}){
+  const isDark=themeKey==='dark';
+  return(
+    <div style={{minHeight:'100vh',background:'var(--bg-grd)',color:TXT,fontFamily:FF,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:'24px',position:'relative',overflow:'hidden',transition:'background .4s,color .4s'}}>
+
+      {/* ── 배경 플립 카드들 ── */}
+      {BG_CARDS.map((c,i)=>(
+        <div key={i} style={{position:'absolute',left:c.x+'%',top:c.y+'%',width:c.w+'px',height:Math.round(c.w*1.4)+'px',perspective:'500px',pointerEvents:'none',transform:'rotate('+c.rot+'deg)'}}>
+          <div style={{width:'100%',height:'100%',transformStyle:'preserve-3d',animation:'bgCardFlip '+c.dur+'s '+c.delay+'s ease-in-out infinite'}}>
+            {/* 뒷면: ? */}
+            <div style={{position:'absolute',inset:0,backfaceVisibility:'hidden',WebkitBackfaceVisibility:'hidden',borderRadius:'9px',background:'var(--c1)',border:'2px solid var(--cb)',opacity:isDark?.28:.38,display:'flex',alignItems:'center',justifyContent:'center'}}>
+              <span style={{color:'white',fontSize:Math.round(c.w*.5)+'px',opacity:.7,fontFamily:'serif',fontWeight:700,userSelect:'none'}}>?</span>
+            </div>
+            {/* 앞면: 형체 */}
+            <div style={{position:'absolute',inset:0,backfaceVisibility:'hidden',WebkitBackfaceVisibility:'hidden',borderRadius:'9px',background:isDark?'#ffffff0E':'var(--acc)',border:'2px solid '+(isDark?'#ffffff18':'var(--cb)'),opacity:isDark?1:.22,transform:'rotateY(180deg)',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:'5px'}}>
+              <div style={{width:Math.round(c.w*.4)+'px',height:Math.round(c.w*.4)+'px',borderRadius:'50%',background:isDark?'#ffffff20':'#00000030'}}/>
+              <div style={{width:Math.round(c.w*.5)+'px',height:Math.round(c.w*.13)+'px',borderRadius:'4px',background:isDark?'#ffffff18':'#00000028'}}/>
+              <div style={{width:Math.round(c.w*.38)+'px',height:Math.round(c.w*.09)+'px',borderRadius:'3px',background:isDark?'#ffffff12':'#00000020'}}/>
+            </div>
+          </div>
+        </div>
+      ))}
+
+      {/* ── 중앙 콘텐츠 ── */}
+      <div style={{position:'relative',textAlign:'center',marginBottom:'44px'}}>
+        <div style={{position:'relative',width:'140px',height:'128px',margin:'0 auto 20px'}}>
+          {[['cSplitL','var(--c1)',1],['cSplitR','var(--c2)',2]].map(([anim,bg,z])=>(
+            <div key={z} style={{position:'absolute',width:'74px',height:'104px',left:'33px',top:'12px',borderRadius:'10px',background:bg,border:'2px solid var(--cb)',transformOrigin:'50% 100%',animation:anim+' 2.6s ease-in-out infinite',display:'flex',alignItems:'center',justifyContent:'center',boxShadow:'0 8px 28px #00000033',zIndex:z}}>
+              <span style={{color:'white',fontSize:'2.4rem',opacity:.3,userSelect:'none',fontFamily:'serif',fontWeight:700}}>?</span>
+            </div>
+          ))}
+        </div>
+        <h1 style={{fontFamily:FFT,fontSize:'clamp(2.4rem,7vw,4.4rem)',margin:'0 0 8px',letterSpacing:'-2px',lineHeight:1}}>카드 짝 맞추기</h1>
+        <p style={{color:MUT,margin:'0 0 4px',fontSize:'0.9rem',letterSpacing:'1px'}}>팀 대결 학습 카드 게임</p>
+        <p style={{color:BOR2,margin:'0 0 20px',fontSize:'0.75rem',letterSpacing:'1px'}}>made by 박선생</p>
+
+        {/* ☀️ / 🌙 토글 */}
+        <button onClick={()=>onTheme(isDark?'light':'dark')} className="bh" style={{background:'var(--sur2)',border:'1px solid var(--bor2)',borderRadius:'20px',padding:'6px 16px',cursor:'pointer',display:'inline-flex',alignItems:'center',gap:'7px',fontSize:'0.8rem',color:'var(--sub)',fontFamily:FF,fontWeight:700,boxShadow:'0 2px 8px #00000011'}}>
+          <span style={{fontSize:'1rem'}}>{isDark?'☀️':'🌙'}</span>
+          {isDark?'라이트 모드':'다크 모드'}
+        </button>
+      </div>
+
+      <div style={{display:'flex',flexDirection:'column',gap:'10px',width:'100%',maxWidth:'256px',position:'relative'}}>
+        <button onClick={onStart} className="bh" style={btn('var(--grad)',{padding:'16px',fontSize:'1.02rem',borderRadius:'14px',boxShadow:'0 8px 28px color-mix(in srgb,var(--acc) 40%,transparent)'})}>🎮 팀 대결 모드</button>
+        <button onClick={onSingle} className="bh" style={btn('linear-gradient(135deg,#F59E0B,#D97706)',{padding:'16px',fontSize:'1.02rem',borderRadius:'14px',boxShadow:'0 8px 24px #F59E0B44'})}>⏱️ 싱글 타임어택</button>
+        <div style={{display:'flex',gap:'8px'}}>
+          <button onClick={onRecords} className="bh" style={gBtn({padding:'12px',fontSize:'0.86rem',borderRadius:'12px',flex:1,textAlign:'center'})}>📊 기록</button>
+          <button onClick={onCards} className="bh" style={gBtn({padding:'12px',fontSize:'0.86rem',borderRadius:'12px',flex:1,textAlign:'center'})}>🃏 카드 설정</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════
+// BEST LAYOUT HELPER
+// ═══════════════════════════════
+function bestLayout(n){
+  if(n<=0) return {cols:4,rows:1,pad:0};
+  let best=null;
+  for(let c=2;c<=8;c++){
+    const rows=Math.ceil(n/c);
+    if(rows<2) continue;
+    const pad=rows*c-n;
+    const score=pad*20+Math.abs(c/rows-1.4);
+    if(!best||score<best.score) best={cols:c,rows,pad,score};
+  }
+  return best||{cols:4,rows:Math.ceil(n/4),pad:Math.ceil(n/4)*4-n};
+}
+
+// ═══════════════════════════════
+// ROUND CONFIG ROW
+// ═══════════════════════════════
+function RoundConfigRow({idx,rc,decks,onChange,isOnly}){
+  const sel=decks.find(d=>d.id===rc.deckId);
+  const max=(sel&&sel.cards&&sel.cards.length)||0;
+  useEffect(()=>{
+    if(max>0&&rc.cardsPerRound>max) onChange('cardsPerRound',Math.min(max,4));
+  },[rc.deckId,max]);
+  const selStyle={width:'100%',background:BG,border:'1.5px solid '+(rc.deckId?'var(--acc)':BOR2),borderRadius:'8px',padding:'8px 10px',color:TXT,fontFamily:FF,fontSize:'0.85rem',fontWeight:600,cursor:'pointer',appearance:'none',WebkitAppearance:'none',backgroundImage:"url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 12 12'%3E%3Cpath fill='%2394A3B8' d='M6 8L1 3h10z'/%3E%3C/svg%3E\")",backgroundRepeat:'no-repeat',backgroundPosition:'right 10px center',transition:'all .2s'};
+  return(
+    <div style={{background:SUR2,borderRadius:'10px',padding:'10px 12px',display:'flex',flexDirection:'column',gap:'8px',borderLeft:'3px solid var(--acc)'}}>
+      {!isOnly&&<span style={{fontSize:'0.72rem',fontWeight:700,color:SUB}}>라운드 {idx+1}</span>}
+      <select value={rc.deckId} onChange={e=>onChange('deckId',e.target.value)} style={selStyle}>
+        {decks.length===0
+          ?<option value="">묶음 없음</option>
+          :decks.map(d=><option key={d.id} value={d.id}>{d.name} ({d.cards.length}쌍)</option>)
+        }
+      </select>
+      {max>0&&(
+        <div style={{display:'flex',gap:'5px',flexWrap:'wrap',alignItems:'center'}}>
+          <span style={{fontSize:'0.7rem',color:MUT,marginRight:'2px'}}>카드 쌍:</span>
+          {Array.from({length:Math.max(max-1,0)},(_,i)=>i+2).map(n=>{
+            const lay=bestLayout(n*2);
+            const perfect=lay.pad===0;
+            return(
+              <button key={n} onClick={()=>onChange('cardsPerRound',n)} className="bh" style={{width:'34px',height:'34px',borderRadius:'7px',border:'1.5px solid '+(perfect?'transparent':BOR2),cursor:'pointer',background:rc.cardsPerRound===n?'linear-gradient(135deg,#F59E0B,#D97706)':perfect?SUR2:SUR,color:rc.cardsPerRound===n?'white':TXT,fontWeight:700,fontSize:'0.82rem',fontFamily:FF,boxShadow:rc.cardsPerRound===n?'0 2px 8px #F59E0B55':'none',transform:rc.cardsPerRound===n?'scale(1.08)':'scale(1)',transition:'all .15s'}}>{n}</button>
+            );
+          })}
+          <span style={{fontSize:'0.7rem',color:MUT,marginLeft:'4px'}}>최대 {max}쌍</span>
+        </div>
+      )}
+      {max>0&&rc.cardsPerRound>=2&&(()=>{
+        const lay=bestLayout(rc.cardsPerRound*2);
+        return <span style={{fontSize:'0.68rem',color:lay.pad===0?SUB:MUT}}>→ {lay.cols}×{lay.rows} 배열{lay.pad>0?' (빈 자리 '+lay.pad+'칸)':''}</span>;
+      })()}
+    </div>
+  );
+}
+
+// ═══════════════════════════════
+// GAME SETUP
+// ═══════════════════════════════
+function GameSetupScreen({decks,onBack,onStart}){
+  const [teamCount,setTeamCount]=useState(2);
+  const [teamNames,setTeamNames]=useState(Array.from({length:8},(_,i)=>'팀 '+(i+1)));
+  const [totalRounds,setTotalRounds]=useState(3);
+  const [previewTime,setPreviewTime]=useState(5);
+  const [layoutFlipped,setLayoutFlipped]=useState(false);
+  const defaultRC=()=>({deckId:(decks[0]&&decks[0].id)||'',cardsPerRound:4});
+  const [roundConfigs,setRoundConfigs]=useState([defaultRC(),defaultRC(),defaultRC()]);
+  const [err,setErr]=useState('');
+
+  useEffect(()=>{
+    setRoundConfigs(prev=>Array.from({length:totalRounds},(_,i)=>prev[i]||{...(prev[0]||defaultRC())}));
+  },[totalRounds]);
+
+  const setRC=(i,key,val)=>setRoundConfigs(prev=>prev.map((rc,j)=>j===i?{...rc,[key]:val}:rc));
+  const applyAll=()=>setRoundConfigs(prev=>prev.map((_,i)=>i===0?prev[0]:{...prev[0]}));
+
+  const launch=()=>{
+    if(decks.length===0){setErr('카드 묶음이 없습니다. 먼저 카드 설정에서 만들어 주세요.');return;}
+    for(let i=0;i<totalRounds;i++){
+      const rc=roundConfigs[i];
+      const d=decks.find(x=>x.id===rc.deckId);
+      if(!d){setErr('라운드 '+(i+1)+': 카드 묶음을 선택해주세요.');return;}
+      if(rc.cardsPerRound>d.cards.length){setErr('라운드 '+(i+1)+': 묶음에 카드가 '+d.cards.length+'쌍밖에 없습니다.');return;}
+    }
+    setErr('');
+    onStart({teamCount,teamNames:teamNames.slice(0,teamCount),totalRounds,rounds:roundConfigs,previewTime,layoutFlipped});
+  };
+
+  return(
+    <div style={{minHeight:'100vh',background:BG,color:TXT,fontFamily:FF,padding:'18px 16px',overflowY:'auto'}}>
+      <div style={{maxWidth:'660px',margin:'0 auto'}}>
+        <div style={{display:'flex',alignItems:'center',gap:'10px',marginBottom:'24px'}}>
+          <button onClick={onBack} className="bh" style={gBtn({padding:'8px 14px',fontSize:'0.82rem',borderRadius:'8px'})}>← 뒤로</button>
+          <div><h2 style={{margin:0,fontFamily:FFT,fontSize:'1.7rem',letterSpacing:'-0.5px'}}>게임 규칙 설정</h2><p style={{margin:0,color:MUT,fontSize:'0.78rem'}}>팀, 라운드, 카드 묶음을 설정하세요</p></div>
+        </div>
+        <div style={{display:'flex',flexDirection:'column',gap:'13px'}}>
+
+          {/* 팀 */}
+          <div style={card()}>
+            <p style={{margin:'0 0 12px',color:SUB,fontWeight:700,fontSize:'0.82rem'}}>👥 팀 설정</p>
+            <p style={{margin:'0 0 9px',color:MUT,fontSize:'0.8rem'}}>팀 수 선택</p>
+            <div style={{display:'flex',gap:'7px',flexWrap:'wrap',marginBottom:'16px'}}>
+              {[2,3,4,5,6,7,8].map(n=>(
+                <button key={n} onClick={()=>setTeamCount(n)} className="bh" style={{width:'44px',height:'44px',borderRadius:'10px',border:'none',cursor:'pointer',background:teamCount===n?TC[n-2]:SUR2,color:teamCount===n?'white':TXT,fontWeight:700,fontSize:'1rem',fontFamily:FF,boxShadow:teamCount===n?'0 3px 12px '+TC[n-2]+'55':'none',transform:teamCount===n?'scale(1.1)':'scale(1)',transition:'all .2s'}}>{n}</button>
+              ))}
+            </div>
+            <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(140px,1fr))',gap:'8px'}}>
+              {Array.from({length:teamCount},(_,i)=>(
+                <div key={i} style={{background:SUR2,borderRadius:'10px',padding:'10px',borderLeft:'3px solid '+TC[i]}}>
+                  <label style={{fontSize:'0.72rem',color:MUT,display:'block',marginBottom:'5px'}}>팀 {i+1}</label>
+                  <input value={teamNames[i]} onChange={e=>{const n=[...teamNames];n[i]=e.target.value;setTeamNames(n);}} style={inp({padding:'7px 9px',fontSize:'0.85rem'})}/>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 라운드 수 */}
+          <div style={card()}>
+            <p style={{margin:'0 0 12px',color:SUB,fontWeight:700,fontSize:'0.82rem'}}>🔄 라운드 수</p>
+            <div style={{display:'flex',gap:'7px',flexWrap:'wrap'}}>
+              {[1,2,3,4,5,6,7,8,9,10].map(n=>(
+                <button key={n} onClick={()=>setTotalRounds(n)} className="bh" style={{width:'44px',height:'44px',borderRadius:'10px',border:'none',cursor:'pointer',background:totalRounds===n?'var(--grad)':SUR2,color:totalRounds===n?'white':TXT,fontWeight:700,fontSize:'0.95rem',fontFamily:FF,boxShadow:totalRounds===n?'0 3px 12px color-mix(in srgb,var(--acc) 40%,transparent)':'none',transform:totalRounds===n?'scale(1.1)':'scale(1)',transition:'all .2s'}}>{n}</button>
+              ))}
+            </div>
+            <p style={{margin:'10px 0 0',color:MUT,fontSize:'0.8rem'}}>총 {totalRounds}라운드 진행</p>
+          </div>
+
+          {/* 라운드별 카드 설정 */}
+          <div style={card()}>
+            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:'12px',flexWrap:'wrap',gap:'8px'}}>
+              <p style={{margin:0,color:SUB,fontWeight:700,fontSize:'0.82rem'}}>🃏 라운드별 카드 설정</p>
+              {totalRounds>1&&(
+                <button onClick={applyAll} className="bh" style={{background:'var(--sur2)',border:'1px solid var(--bor2)',borderRadius:'7px',padding:'5px 12px',fontSize:'0.72rem',color:SUB,fontWeight:700,fontFamily:FF,cursor:'pointer'}}>1라운드 설정을 전체 적용</button>
+              )}
+            </div>
+            {decks.length===0
+              ?<div style={{textAlign:'center',padding:'20px',color:MUT,fontSize:'0.88rem'}}>카드 묶음이 없습니다. 카드 설정에서 먼저 만들어 주세요.</div>
+              :<div style={{display:'flex',flexDirection:'column',gap:'8px'}}>
+                {roundConfigs.map((rc,i)=>(
+                  <RoundConfigRow key={i} idx={i} rc={rc} decks={decks} onChange={(k,v)=>setRC(i,k,v)} isOnly={totalRounds===1}/>
+                ))}
+              </div>
+            }
+          </div>
+
+          {err&&<div style={{background:'#EF444418',border:'1px solid #EF4444',borderRadius:'10px',padding:'11px 14px',color:'#EF4444',fontSize:'0.85rem'}}>{err}</div>}
+
+          <div style={card()}>
+            <p style={{margin:'0 0 5px',color:SUB,fontWeight:700,fontSize:'0.82rem',letterSpacing:'0.5px'}}>👁️ 카드 미리보기</p>
+            <p style={{margin:'0 0 12px',color:MUT,fontSize:'0.78rem'}}>게임 시작 전 모든 카드 앞면을 잠깐 보여줍니다</p>
+            <div style={{display:'flex',gap:'6px',flexWrap:'wrap'}}>
+              {[[0,'없음'],[3,'3초'],[5,'5초'],[10,'10초'],[15,'15초']].map(function(item){var t=item[0],label=item[1]; return(
+                <button key={t} onClick={()=>setPreviewTime(t)} className="bh" style={{minWidth:'52px',height:'38px',borderRadius:'9px',border:'none',cursor:'pointer',padding:'0 12px',background:previewTime===t?'linear-gradient(135deg,#8B5CF6,#7C3AED)':SUR2,color:previewTime===t?'white':TXT,fontWeight:700,fontSize:'0.85rem',fontFamily:FF,boxShadow:previewTime===t?'0 3px 12px #8B5CF655':'none',transform:previewTime===t?'scale(1.08)':'scale(1)',transition:'all .2s'}}>{label}</button>
+              );})}
+            </div>
+          </div>
+
+          <div style={card()}>
+            <p style={{margin:'0 0 5px',color:SUB,fontWeight:700,fontSize:'0.82rem',letterSpacing:'0.5px'}}>🔲 카드 배열 방향</p>
+            <p style={{margin:'0 0 12px',color:MUT,fontSize:'0.78rem'}}>카드를 가로로 넓게 펼칠지, 세로로 길게 배치할지 선택합니다</p>
+            <div style={{display:'flex',gap:'8px'}}>
+              {[[false,'☰  가로형','열 수가 행 수보다 많음'],[true,'☷  세로형','행 수가 열 수보다 많음']].map(function(item){var v=item[0],label=item[1],desc=item[2];return(
+                <button key={String(v)} onClick={()=>setLayoutFlipped(v)} className="bh" style={{flex:1,padding:'11px 8px',borderRadius:'10px',cursor:'pointer',fontFamily:FF,border:'2px solid '+(layoutFlipped===v?'var(--acc)':BOR2),background:layoutFlipped===v?'var(--sur2)':SUR,color:layoutFlipped===v?'var(--acc)':TXT,transition:'all .2s',textAlign:'center'}}>
+                  <div style={{fontWeight:700,fontSize:'0.95rem',marginBottom:'3px'}}>{label}</div>
+                  <div style={{fontSize:'0.72rem',color:MUT}}>{desc}</div>
+                </button>
+              );})}
+            </div>
+          </div>
+
+          <button onClick={launch} className="bh" style={btn('var(--grad)',{padding:'16px',fontSize:'1.05rem',borderRadius:'14px',boxShadow:'0 8px 24px color-mix(in srgb,var(--acc) 35%,transparent)',marginTop:'4px'})}>🎮 게임 시작</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════
+// CARD SETUP
+// ═══════════════════════════════
+function CardSetupScreen({decks,onBack,onNew,onEdit,onDelete}){
+  const [confirm,setConfirm]=useState(null);
+  const fileRef=useRef();
+  const handleImport=async e=>{
+    const f=e.target.files&&e.target.files[0];if(!f)return;
+    try{const text=await readFile(f,'text');onEdit(parseCSV(text));}catch(ex){alert('CSV 파일을 읽을 수 없습니다.');}
+    e.target.value='';
+  };
+  return(
+    <div style={{minHeight:'100vh',background:BG,color:TXT,fontFamily:FF,padding:'18px 16px',overflowY:'auto'}}>
+      <div style={{maxWidth:'660px',margin:'0 auto'}}>
+        <div style={{display:'flex',alignItems:'center',gap:'10px',marginBottom:'24px'}}>
+          <button onClick={onBack} className="bh" style={gBtn({padding:'8px 14px',fontSize:'0.82rem',borderRadius:'8px'})}>← 뒤로</button>
+          <div style={{flex:1}}><h2 style={{margin:0,fontFamily:FFT,fontSize:'1.7rem',letterSpacing:'-0.5px'}}>카드 설정</h2><p style={{margin:0,color:MUT,fontSize:'0.78rem'}}>카드 묶음을 만들고 관리하세요</p></div>
+        </div>
+        <div style={{display:'flex',gap:'9px',marginBottom:'16px',flexWrap:'wrap'}}>
+          <button onClick={onNew} className="bh" style={btn('var(--grad)',{borderRadius:'10px',padding:'10px 18px',boxShadow:'0 4px 14px color-mix(in srgb,var(--acc) 30%,transparent)',flex:1,minWidth:'130px'})}>✚ 새 카드 묶음</button>
+          <button onClick={()=>fileRef.current&&fileRef.current.click()} className="bh" style={btn('var(--grad)',{borderRadius:'10px',padding:'10px 18px',boxShadow:'0 4px 14px color-mix(in srgb,var(--acc) 30%,transparent)',flex:1,minWidth:'130px'})}>📥 CSV 불러오기</button>
+          <input ref={fileRef} type="file" accept=".csv" style={{display:'none'}} onChange={handleImport}/>
+        </div>
+        {decks.length===0
+          ?<div style={{...card({textAlign:'center',padding:'52px'}),color:MUT}}><div style={{fontSize:'3rem',marginBottom:'12px'}}>🃏</div><p style={{margin:'0 0 5px',fontWeight:700,color:SUB}}>카드 묶음이 없습니다</p><p style={{margin:0,fontSize:'0.84rem'}}>새 카드 묶음을 만들거나 CSV를 불러오세요</p></div>
+          :<div style={{display:'flex',flexDirection:'column',gap:'9px'}}>
+            {decks.map((d,idx)=>(
+              <div key={d.id} style={{...card({display:'flex',alignItems:'center',gap:'12px',padding:'13px 15px',animation:'fadeUp .3s ease '+(idx*.04)+'s both'})}}>
+                <div style={{width:'40px',height:'40px',borderRadius:'9px',background:'linear-gradient(135deg,'+TC[idx%8]+','+TD[idx%8]+')',display:'flex',alignItems:'center',justifyContent:'center',fontSize:'1.25rem',flexShrink:0}}>🃏</div>
+                <div style={{flex:1,minWidth:0}}><p style={{margin:0,fontWeight:700,fontSize:'0.93rem',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{d.name}</p><p style={{margin:'2px 0 0',color:MUT,fontSize:'0.76rem'}}>{d.cards.length}쌍의 카드</p></div>
+                <div style={{display:'flex',gap:'6px',flexShrink:0}}>
+                  <button onClick={()=>exportCSV(d)} className="bh" style={gBtn({padding:'7px 11px',fontSize:'0.76rem',borderRadius:'7px'})}>📤</button>
+                  <button onClick={()=>onEdit(d)} className="bh" style={btn('var(--grad)',{padding:'7px 14px',fontSize:'0.78rem',borderRadius:'7px',boxShadow:'none'})}>수정</button>
+                  <button onClick={()=>setConfirm(d.id)} className="bh dlbh" style={gBtn({padding:'7px 10px',fontSize:'0.78rem',borderRadius:'7px',color:MUT})}>🗑</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        }
+      </div>
+      {confirm&&(
+        <div style={{position:'fixed',inset:0,background:'#000000AA',display:'flex',alignItems:'center',justifyContent:'center',zIndex:100,padding:'20px'}} onClick={()=>setConfirm(null)}>
+          <div style={{...card({maxWidth:'320px',width:'100%',padding:'24px'}),animation:'popIn .25s ease'}} onClick={e=>e.stopPropagation()}>
+            <p style={{margin:'0 0 7px',fontWeight:700,fontSize:'1rem'}}>묶음을 삭제하시겠습니까?</p>
+            <p style={{margin:'0 0 20px',color:MUT,fontSize:'0.83rem'}}>삭제된 묶음은 복구할 수 없습니다.</p>
+            <div style={{display:'flex',gap:'8px'}}>
+              <button onClick={()=>setConfirm(null)} className="bh" style={{...gBtn(),flex:1}}>취소</button>
+              <button onClick={()=>{onDelete(confirm);setConfirm(null);}} className="bh" style={btn('#EF4444',{flex:1})}>삭제</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════
+// DECK EDIT
+// ═══════════════════════════════
+function DeckEditScreen({deck,onBack,onSave}){
+  const [d,setD]=useState(deck);const [err,setErr]=useState('');const fileRef=useRef();
+  const updateCard=(id,side,key,val)=>setD(p=>({...p,cards:p.cards.map(c=>c.id!==id?c:{...c,[side]:{...c[side],[key]:val}})}));
+  const addCard=()=>setD(p=>({...p,cards:[...p.cards,{id:uid(),a:{type:'text',content:''},b:{type:'text',content:''}}]}));
+  const delCard=id=>setD(p=>({...p,cards:p.cards.filter(c=>c.id!==id)}));
+  const handleImageUpload=async(id,side,file)=>{try{const data=await readFile(file,'dataurl');setD(p=>({...p,cards:p.cards.map(c=>c.id!==id?c:{...c,[side]:{type:'image',content:data}})}));}catch(e){alert('이미지를 불러올 수 없습니다.');}};
+  const handleImportCSV=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{const text=await readFile(f,'text');const imp=parseCSV(text);setD(p=>({...p,name:imp.name||p.name,cards:[...p.cards,...imp.cards]}));}catch(ex){alert('CSV 읽기 오류');}e.target.value='';};
+  const save=()=>{if(!d.name.trim()){setErr('묶음 이름을 입력해주세요.');return;}if(d.cards.length===0){setErr('카드를 1장 이상 추가해주세요.');return;}setErr('');onSave(d);};
+  return(
+    <div style={{minHeight:'100vh',background:BG,color:TXT,fontFamily:FF,padding:'18px 16px',overflowY:'auto'}}>
+      <div style={{maxWidth:'780px',margin:'0 auto'}}>
+        <div style={{display:'flex',alignItems:'center',gap:'10px',marginBottom:'22px'}}>
+          <button onClick={onBack} className="bh" style={gBtn({padding:'8px 14px',fontSize:'0.82rem',borderRadius:'8px'})}>← 뒤로</button>
+          <div style={{flex:1}}><h2 style={{margin:0,fontFamily:FFT,fontSize:'1.7rem',letterSpacing:'-0.5px'}}>{deck._new?'새 카드 묶음 만들기':'카드 묶음 수정'}</h2></div>
+          <button onClick={save} className="bh" style={btn('var(--grad)',{boxShadow:'0 4px 14px color-mix(in srgb,var(--acc) 30%,transparent)',padding:'10px 22px'})}>💾 저장</button>
+        </div>
+        <div style={{...card({marginBottom:'13px'})}}><p style={{margin:'0 0 9px',color:SUB,fontWeight:700,fontSize:'0.82rem'}}>📦 묶음 이름</p><input value={d.name} onChange={e=>setD(p=>({...p,name:e.target.value}))} placeholder="예: 수학 기초 용어" style={inp()}/></div>
+        <div style={{display:'flex',gap:'8px',marginBottom:'13px',flexWrap:'wrap'}}>
+          <button onClick={addCard} className="bh" style={btn('var(--grad)',{flex:1,minWidth:'130px',borderRadius:'10px',boxShadow:'0 4px 14px color-mix(in srgb,var(--acc) 30%,transparent)'})}>✚ 카드 쌍 추가</button>
+          <button onClick={()=>fileRef.current&&fileRef.current.click()} className="bh" style={gBtn({flex:1,minWidth:'130px',borderRadius:'10px'})}>📥 CSV로 가져오기</button>
+          <button onClick={()=>exportCSV(d)} className="bh" style={gBtn({minWidth:'130px',borderRadius:'10px'})}>📤 CSV 내보내기</button>
+          <input ref={fileRef} type="file" accept=".csv" style={{display:'none'}} onChange={handleImportCSV}/>
+        </div>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:'9px'}}>
+          <span style={{color:SUB,fontSize:'0.84rem',fontWeight:700}}>카드 쌍 목록</span>
+          <span style={{background:SUR,border:'1px solid var(--bor)',borderRadius:'6px',padding:'3px 10px',color:MUT,fontSize:'0.76rem'}}>{d.cards.length}쌍</span>
+        </div>
+        {d.cards.length===0
+          ?<div style={{...card({textAlign:'center',padding:'36px'}),color:MUT,fontSize:'0.88rem'}}>카드를 추가해주세요. 각 쌍은 서로 연결되는 두 카드로 이루어집니다.</div>
+          :<div style={{display:'flex',flexDirection:'column',gap:'9px'}}>{d.cards.map((c,idx)=><CardPairRow key={c.id} card={c} idx={idx} onChange={updateCard} onDelete={()=>delCard(c.id)} onImageUpload={handleImageUpload}/>)}</div>
+        }
+        {err&&<div style={{background:'#EF444418',border:'1px solid #EF4444',borderRadius:'10px',padding:'11px 14px',color:'#EF4444',fontSize:'0.85rem',marginTop:'12px'}}>{err}</div>}
+        <div style={{marginTop:'20px',paddingTop:'16px',borderTop:'1px solid var(--bor)'}}>
+          <p style={{margin:'0 0 7px',color:MUT,fontSize:'0.78rem',fontWeight:700}}>💡 CSV 형식 안내 (엑셀 편집 후 csv 저장)</p>
+          <div style={{background:SUR2,borderRadius:'10px',padding:'11px 13px',fontSize:'0.77rem',color:MUT,lineHeight:1.8}}>
+            1행: "묶음이름","이름",,<br/>2행: "카드A타입","카드A내용","카드B타입","카드B내용"<br/>3행~: "text","사과","text","Apple"
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CardPairRow({card:pair,idx,onChange,onDelete,onImageUpload}){
+  const imgRefA=useRef(),imgRefB=useRef();
+  return(
+    <div style={{...card({padding:'12px'}),display:'flex',gap:'8px',alignItems:'flex-start'}}>
+      <span style={{background:SUR2,borderRadius:'5px',padding:'2px 8px',fontSize:'0.7rem',color:MUT,flexShrink:0,marginTop:'8px',minWidth:'30px',textAlign:'center'}}>#{idx+1}</span>
+      <div style={{flex:1,display:'grid',gridTemplateColumns:'1fr 22px 1fr',gap:'7px',alignItems:'start'}}>
+        <CardSideEdit data={pair.a} label="카드 A" onChange={(k,v)=>onChange(pair.id,'a',k,v)} imgRef={imgRefA} onImgUpload={f=>onImageUpload(pair.id,'a',f)}/>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'center',paddingTop:'26px',color:'var(--acc)',fontWeight:900}}>↔</div>
+        <CardSideEdit data={pair.b} label="카드 B" onChange={(k,v)=>onChange(pair.id,'b',k,v)} imgRef={imgRefB} onImgUpload={f=>onImageUpload(pair.id,'b',f)}/>
+      </div>
+      <button onClick={onDelete} className="bh dlbh" style={gBtn({padding:'5px 8px',fontSize:'0.8rem',borderRadius:'6px',flexShrink:0,marginTop:'20px',color:MUT})}>✕</button>
+    </div>
+  );
+}
+
+function CardSideEdit({data,label,onChange,imgRef,onImgUpload}){
+  const handleFile=async e=>{const f=e.target.files&&e.target.files[0];if(f)onImgUpload(f);e.target.value='';};
+  return(
+    <div>
+      <div style={{display:'flex',alignItems:'center',gap:'5px',marginBottom:'5px'}}>
+        <span style={{fontSize:'0.7rem',color:MUT,flex:1}}>{label}</span>
+        <select value={data.type} onChange={e=>onChange('type',e.target.value)} style={{background:BG,border:'1px solid var(--bor2)',borderRadius:'5px',color:SUB,padding:'2px 5px',fontSize:'0.68rem',fontFamily:FF,cursor:'pointer'}}>
+          <option value="text">텍스트</option><option value="image">이미지</option>
+        </select>
+      </div>
+      {data.type==='text'
+        ?<input value={data.content} onChange={e=>onChange('content',e.target.value)} placeholder="내용 입력..." style={inp({padding:'8px 10px',fontSize:'0.84rem'})}/>
+        :<div>
+          <button onClick={()=>imgRef.current&&imgRef.current.click()} className="bh" style={{width:'100%',background:SUR2,border:'1px dashed var(--bor2)',borderRadius:'8px',padding:'9px',cursor:'pointer',color:data.content?'var(--acc)':SUB,fontSize:'0.78rem',fontFamily:FF,textAlign:'center',transition:'all .2s'}}>
+            {data.content?'📷 이미지 변경':'📷 이미지 파일 선택'}
+          </button>
+          <input ref={imgRef} type="file" accept="image/*" style={{display:'none'}} onChange={handleFile}/>
+          {data.content&&<div style={{marginTop:'5px',position:'relative'}}><img src={data.content} alt="" style={{width:'100%',height:'64px',objectFit:'cover',borderRadius:'6px',display:'block'}}/><button onClick={()=>onChange('content','')} style={{position:'absolute',top:'3px',right:'3px',background:'#00000099',border:'none',borderRadius:'4px',color:'white',cursor:'pointer',padding:'1px 5px',fontSize:'0.7rem'}}>✕</button></div>}
+        </div>
+      }
+    </div>
+  );
+}
+
+// ═══════════════════════════════
+// GAME
+// ═══════════════════════════════
+function GameScreen({config,round,deck,cardsPerRound,onRoundEnd,onAbort}){
+  var buildCards=function(){
+    var valid=((deck&&deck.cards)||[]).filter(function(c){return c.a.content&&c.b.content;});
+    var chosen=[...valid].sort(()=>Math.random()-.5).slice(0,cardsPerRound);
+    return chosen.flatMap(function(p){return[
+      {uid:p.id+'_a',pairId:p.id,type:p.a.type,content:p.a.content,side:'a'},
+      {uid:p.id+'_b',pairId:p.id,type:p.b.type,content:p.b.content,side:'b'},
+    ];}).sort(()=>Math.random()-.5);
+  };
+  const [cards]=useState(buildCards);
+  const [scores,setScores]=useState(Array(config.teamCount).fill(0));
+  const [curTeam,setCurTeam]=useState(0);
+  const [selected,setSelected]=useState([]);
+  const [matched,setMatched]=useState([]);
+  const [owner,setOwner]=useState({});
+  const [processing,setProcessing]=useState(false);
+  const [feedback,setFeedback]=useState(null);
+  const [shaking,setShaking]=useState([]);
+  const pt=config.previewTime||0;
+  const [previewLeft,setPreviewLeft]=useState(pt>0?pt:0);
+  const [previewing,setPreviewing]=useState(pt>0);
+  const scoresRef=useRef(Array(config.teamCount).fill(0));
+  const curTeamRef=useRef(0);
+  const gridAreaRef=useRef(null);
+  const [cardDim,setCardDim]=useState({w:70,h:93});
+
+  const layout=bestLayout(cards.length);
+  const flipLayout=(config.layoutFlipped)||false;
+  const cols=flipLayout?layout.rows:layout.cols;
+  const rows=flipLayout?layout.cols:layout.rows;
+  const pad=rows*cols-cards.length;
+  const padCells=Array.from({length:pad>0?pad:0},function(_,i){return{uid:'__pad_'+i,pad:true};});
+  const allCells=[...cards,...padCells];
+
+  useEffect(()=>{
+    const el=gridAreaRef.current; if(!el) return;
+    const measure=()=>{
+      const GAP=6;
+      const aw=el.clientWidth-GAP*(cols-1);
+      const ah=el.clientHeight-GAP*(rows-1);
+      const maxW=aw/cols; const maxH=ah/rows;
+      const w=Math.max(30,Math.min(maxW,maxH*0.75));
+      setCardDim({w,h:w/0.75});
+    };
+    measure();
+    const ro=new ResizeObserver(measure);
+    ro.observe(el);
+    return()=>ro.disconnect();
+  },[cols,rows]);
+
+  useEffect(()=>{
+    if(!previewing)return;
+    if(previewLeft<=0){setPreviewing(false);return;}
+    const t=setInterval(()=>{
+      setPreviewLeft(p=>{if(p<=1){clearInterval(t);setPreviewing(false);return 0;}return p-1;});
+    },1000);
+    return()=>clearInterval(t);
+  },[previewing]);
+
+  const handleClick=function(uid){
+    if(previewing||processing||matched.includes(uid)||selected.includes(uid)||selected.length>=2)return;
+    const ns=[...selected,uid]; setSelected(ns);
+    if(ns.length<2)return;
+    setProcessing(true);
+    const c1=cards.find(c=>c.uid===ns[0]),c2=cards.find(c=>c.uid===ns[1]);
+    const ok=c1.pairId===c2.pairId;
+    const ct=curTeamRef.current;
+    setTimeout(()=>{
+      if(ok){
+        const nsc=[...scoresRef.current];nsc[ct]++;
+        scoresRef.current=nsc;setScores([...nsc]);
+        setMatched(prev=>{
+          const nm=[...prev,...ns];
+          setOwner(p=>({...p,[ns[0]]:ct,[ns[1]]:ct}));
+          setFeedback({type:'match',team:ct});
+          setSelected([]);setProcessing(false);
+          if(nm.length===cards.length)setTimeout(()=>onRoundEnd([...nsc]),700);
+          return nm;
+        });
+      }else{
+        setShaking(ns);setFeedback({type:'miss',team:ct});
+        const next=(ct+1)%config.teamCount;
+        curTeamRef.current=next;setCurTeam(next);
+        setTimeout(()=>{setSelected([]);setShaking([]);setProcessing(false);},680);
+      }
+      setTimeout(()=>setFeedback(null),1400);
+    },750);
+  };
+
+  const cW=cardDim.w,cH=cardDim.h,GAP=6;
+  const gridW=cols*cW+GAP*(cols-1);
+  const gridH=rows*cH+GAP*(rows-1);
+
+  return(
+    <div style={{height:'100vh',overflow:'hidden',background:BG,color:TXT,fontFamily:FF,padding:'8px',display:'flex',flexDirection:'column',boxSizing:'border-box'}}>
+      <div style={{background:SUR,borderRadius:'12px',border:'1px solid '+BOR,padding:'7px 12px',display:'flex',alignItems:'center',gap:'6px',marginBottom:'6px',flexShrink:0,flexWrap:'wrap'}}>
+        <div style={{display:'flex',alignItems:'center',gap:'6px',marginRight:'auto',flexShrink:0}}>
+          <span style={{background:'var(--grad)',borderRadius:'6px',padding:'3px 9px',fontSize:'0.75rem',fontWeight:700,color:'white',whiteSpace:'nowrap'}}>R {round} / {config.totalRounds}</span>
+          <span style={{color:MUT,fontSize:'0.74rem',whiteSpace:'nowrap'}}>{matched.length/2}/{cards.length/2}쌍</span>
+        </div>
+        <div style={{display:'flex',gap:'5px',flexWrap:'wrap',flex:1,justifyContent:'center'}}>
+          {Array.from({length:config.teamCount},(_,i)=>(
+            <div key={i} style={{display:'flex',alignItems:'center',gap:'5px',background:curTeam===i?TC[i]:SUR2,borderRadius:'7px',padding:'4px 10px',flexShrink:0,boxShadow:curTeam===i?'0 0 10px '+TC[i]+'55':'none',transform:curTeam===i?'scale(1.05)':'scale(1)',transition:'all .2s'}}>
+              {curTeam===i&&<span style={{fontSize:'0.6rem',color:'white'}}>▶</span>}
+              <span style={{fontWeight:700,fontSize:'0.77rem',whiteSpace:'nowrap',color:curTeam===i?'white':TXT}}>{config.teamNames[i]}</span>
+              <span style={{background:'rgba(0,0,0,.22)',borderRadius:'4px',padding:'0 6px',fontWeight:900,fontSize:'0.88rem',color:curTeam===i?'white':TXT}}>{scores[i]}</span>
+            </div>
+          ))}
+        </div>
+        <button onClick={onAbort} className="bh" style={{background:'transparent',border:'1px solid '+BOR2,borderRadius:'7px',padding:'5px 10px',fontSize:'0.72rem',color:SUB,fontFamily:FF,cursor:'pointer',flexShrink:0}}>종료</button>
+      </div>
+      <div ref={gridAreaRef} style={{flex:1,minHeight:0,display:'flex',alignItems:'center',justifyContent:'center',overflow:'hidden',position:'relative'}}>
+        {feedback&&(
+          <div style={{position:'absolute',top:'8px',left:'50%',transform:'translateX(-50%)',zIndex:20,whiteSpace:'nowrap',padding:'7px 20px',borderRadius:'20px',background:feedback.type==='match'?'linear-gradient(135deg,'+TC[feedback.team]+','+TD[feedback.team]+')':'linear-gradient(135deg,#EF4444,#B91C1C)',fontSize:'0.88rem',fontWeight:700,color:'white',animation:'slideDown .22s ease',boxShadow:'0 4px 16px rgba(0,0,0,.35)'}}>
+            {feedback.type==='match'?'🎉 '+config.teamNames[feedback.team]+' 정답! 한 번 더!':'😅 '+config.teamNames[feedback.team]+' 오답! 다음 팀으로'}
+          </div>
+        )}
+        {previewing&&(
+          <div style={{position:'absolute',top:'8px',left:'50%',transform:'translateX(-50%)',zIndex:20,whiteSpace:'nowrap',padding:'7px 20px',borderRadius:'20px',background:'linear-gradient(135deg,#8B5CF6,#7C3AED)',fontSize:'0.88rem',fontWeight:700,color:'white',animation:'slideDown .22s ease',boxShadow:'0 4px 16px rgba(0,0,0,.35)',display:'flex',alignItems:'center',gap:'8px'}}>
+            <span>👁️ 미리보기</span>
+            <span style={{background:'rgba(0,0,0,.25)',borderRadius:'8px',padding:'2px 10px',fontFamily:FFT,fontSize:'1.1rem',animation:'timerPulse .8s ease infinite'}}>{previewLeft}초</span>
+            <span>후 시작!</span>
+          </div>
+        )}
+        <div style={{display:'grid',gridTemplateColumns:'repeat('+cols+','+cW+'px)',gridTemplateRows:'repeat('+rows+','+cH+'px)',gap:GAP+'px',width:gridW+'px',height:gridH+'px',flexShrink:0}}>
+          {allCells.map(function(c,idx){
+            if(c.pad) return(
+              <div key={c.uid} style={{width:cW+'px',height:cH+'px',borderRadius:'9px',border:'2px dashed '+BOR,opacity:.2}}/>
+            );
+            const flipped=previewing||selected.includes(c.uid)||matched.includes(c.uid);
+            const isMatched=matched.includes(c.uid);
+            const ot=owner[c.uid];
+            const sc=CARD_SIDE_COLOR[c.side];
+            const numLabel=CARD_NUMS[idx]||(idx+1);
+            const fz='clamp(.55rem,'+(cW*0.115)+'px,1.1rem)';
+            return(
+              <div key={c.uid} onClick={()=>handleClick(c.uid)} style={{width:cW+'px',height:cH+'px',perspective:'700px',cursor:previewing||isMatched?'default':'pointer',animation:shaking.includes(c.uid)?'shake .6s ease':'none',flexShrink:0}}>
+                <div style={{position:'relative',width:'100%',height:'100%',transformStyle:'preserve-3d',transition:'transform .5s cubic-bezier(.4,0,.2,1)',transform:flipped?'rotateY(180deg)':'rotateY(0deg)'}}>
+                  <div style={{position:'absolute',inset:0,backfaceVisibility:'hidden',WebkitBackfaceVisibility:'hidden',borderRadius:'9px',background:'var(--c1)',border:'2px solid var(--cb)',display:'flex',alignItems:'center',justifyContent:'center',boxShadow:'0 3px 12px rgba(0,0,0,.3)',overflow:'hidden'}}>
+                    <span style={{fontSize:'clamp(1rem,'+(cW*0.28)+'px,2.8rem)',fontWeight:900,opacity:.8,userSelect:'none',color:'white',textShadow:'0 2px 8px rgba(0,0,0,.4)'}}>{numLabel}</span>
+                  </div>
+                  <div style={{position:'absolute',inset:0,backfaceVisibility:'hidden',WebkitBackfaceVisibility:'hidden',transform:'rotateY(180deg)',borderRadius:'9px',background:isMatched?'linear-gradient(135deg,'+TC[ot]+'CC,'+TC[ot]+'88)':sc[0],border:'2px solid '+(isMatched?TC[ot]:sc[1]),display:'flex',alignItems:'center',justifyContent:'center',padding:Math.max(4,cW*0.07)+'px',overflow:'hidden',boxShadow:isMatched?'0 0 18px '+TC[ot]+'55':'0 3px 10px '+sc[1]+'55',animation:isMatched?'popIn .35s ease':'none'}}>
+                    {c.type==='image'&&c.content
+                      ?<img src={c.content} alt="" style={{width:'100%',height:'100%',objectFit:'contain',borderRadius:'6px'}}/>
+                      :<span style={{color:isMatched?'white':sc[2],fontWeight:700,fontSize:fz,textAlign:'center',wordBreak:'break-all',fontFamily:FF,lineHeight:1.3}}>{c.content}</span>
+                    }
+                    <span style={{position:'absolute',bottom:'3px',left:'4px',fontSize:'clamp(.4rem,'+(cW*0.072)+'px,.62rem)',color:isMatched?'rgba(255,255,255,.6)':sc[2],opacity:.5,userSelect:'none',lineHeight:1}}>{numLabel}</span>
+                    {isMatched&&<div style={{position:'absolute',top:'3px',right:'3px',width:'14px',height:'14px',background:'rgba(0,0,0,.25)',borderRadius:'50%',display:'flex',alignItems:'center',justifyContent:'center',fontSize:'0.55rem',color:'white'}}>✓</div>}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ROUND END
+// ═══════════════════════════════
+function RoundEndScreen({config,round,lastScores,history,onContinue,onAbort}){
+  const total=history.reduce((a,rs)=>a.map((v,i)=>v+rs[i]),Array(config.teamCount).fill(0));
+  const sorted=[...Array.from({length:config.teamCount},(_,i)=>({name:config.teamNames[i],score:lastScores[i],total:total[i],color:TC[i],i}))].sort((a,b)=>b.score-a.score);
+  const medals=['🥇','🥈','🥉'];
+  return(
+    <div style={{minHeight:'100vh',background:BG,color:TXT,fontFamily:FF,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:'24px',overflowY:'auto'}}>
+      <div style={{textAlign:'center',marginBottom:'28px',animation:'popIn .45s ease'}}>
+        <div style={{fontSize:'3.2rem',marginBottom:'8px'}}>🏁</div>
+        <h2 style={{fontFamily:FFT,fontSize:'2rem',margin:'0 0 5px',letterSpacing:'-1px'}}>라운드 {round} 종료</h2>
+        <p style={{color:MUT,margin:0,fontSize:'0.85rem'}}>다음 라운드: {round+1} / {config.totalRounds}</p>
+      </div>
+      <div style={{width:'100%',maxWidth:'460px',marginBottom:'28px',display:'flex',flexDirection:'column',gap:'8px'}}>
+        <p style={{margin:'0 0 9px',color:SUB,fontWeight:700,fontSize:'0.8rem'}}>이번 라운드 결과</p>
+        {sorted.map((t,rank)=>(
+          <div key={t.i} style={{...card({display:'flex',alignItems:'center',gap:'12px',padding:'12px 15px',animation:'fadeUp .3s ease '+(rank*.07)+'s both',borderLeft:'3px solid '+t.color})}}>
+            <span style={{fontSize:'1.2rem',width:'26px',textAlign:'center'}}>{rank<3?medals[rank]:(rank+1)}</span>
+            <div style={{width:'7px',height:'30px',borderRadius:'3px',background:t.color,flexShrink:0}}/>
+            <span style={{flex:1,fontWeight:700,fontSize:'0.9rem'}}>{t.name}</span>
+            <div style={{textAlign:'right'}}>
+              <span style={{fontWeight:900,fontSize:'1.2rem',color:t.color}}>+{t.score}</span>
+              <span style={{color:MUT,fontSize:'0.76rem',marginLeft:'5px'}}>합계 {t.total}점</span>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div style={{display:'flex',gap:'10px',flexWrap:'wrap',justifyContent:'center'}}>
+        <button onClick={onContinue} className="bh" style={btn('var(--grad)',{padding:'14px 36px',fontSize:'1rem',borderRadius:'12px',boxShadow:'0 6px 20px color-mix(in srgb,var(--acc) 40%,transparent)'})}>▶ 다음 라운드 시작</button>
+        <button onClick={onAbort} className="bh" style={gBtn({padding:'12px 22px',borderRadius:'12px'})}>처음으로</button>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════
+// FINAL
+// ═══════════════════════════════
+function FinalScreen({config,history,onHome,onAgain}){
+  const total=history.reduce((a,rs)=>a.map((v,i)=>v+rs[i]),Array(config.teamCount).fill(0));
+  const ranked=Array.from({length:config.teamCount},(_,i)=>({name:config.teamNames[i],total:total[i],color:TC[i],dark:TD[i],i})).sort((a,b)=>b.total-a.total);
+  const maxS=ranked[0].total;
+  const winners=ranked.filter(t=>t.total===maxS);
+  const medals=['🥇','🥈','🥉'];
+  return(
+    <div style={{minHeight:'100vh',background:BG,color:TXT,fontFamily:FF,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:'24px',overflowY:'auto',position:'relative'}}>
+      <div style={{position:'absolute',inset:0,background:'radial-gradient(ellipse 70% 50% at 50% 30%,color-mix(in srgb,var(--acc) 8%,transparent),transparent)',pointerEvents:'none'}}/>
+      <div style={{textAlign:'center',marginBottom:'32px',animation:'popIn .55s ease',position:'relative'}}>
+        <div style={{fontSize:'4rem',marginBottom:'8px'}}>🏆</div>
+        <h1 style={{fontFamily:FFT,fontSize:'clamp(2rem,6vw,3.2rem)',margin:'0 0 7px',letterSpacing:'-1.5px'}}>최종 결과</h1>
+        <p style={{color:'var(--acc)',fontWeight:700,margin:'0 0 3px',fontSize:'0.98rem'}}>{winners.map(t=>t.name).join(' · ')} {winners.length>1?'공동 우승! 🎉':'우승! 🎉'}</p>
+        <p style={{color:MUT,margin:0,fontSize:'0.8rem'}}>{config.totalRounds}라운드 완료</p>
+      </div>
+      <div style={{width:'100%',maxWidth:'500px',marginBottom:'32px',display:'flex',flexDirection:'column',gap:'8px'}}>
+        {ranked.map((t,i)=>{
+          const pct=maxS>0?(t.total/maxS)*100:0,isW=t.total===maxS;
+          return(
+            <div key={t.i} style={{...card({padding:'14px 17px',animation:'fadeUp .35s ease '+(i*.07)+'s both',borderLeft:'3px solid '+t.color}),background:isW?'linear-gradient(135deg,'+t.color+'18,'+t.color+'08)':SUR,boxShadow:isW?'0 0 20px '+t.color+'22':'none'}}>
+              <div style={{display:'flex',alignItems:'center',gap:'12px',marginBottom:'8px'}}>
+                <span style={{fontSize:'1.45rem',width:'30px',textAlign:'center'}}>{i<3?medals[i]:(i+1)+'위'}</span>
+                <div style={{width:'7px',height:'32px',borderRadius:'3px',background:t.color,flexShrink:0}}/>
+                <span style={{flex:1,fontWeight:700,fontSize:'0.93rem'}}>{t.name}</span>
+                <div><span style={{fontWeight:900,fontSize:'1.45rem',color:t.color}}>{t.total}</span><span style={{color:MUT,fontSize:'0.78rem',marginLeft:'3px'}}>점</span></div>
+              </div>
+              <div style={{background:BG,borderRadius:'4px',height:'5px',overflow:'hidden',marginBottom:'8px'}}>
+                <div style={{height:'100%',width:pct+'%',background:'linear-gradient(90deg,'+t.color+','+t.dark+')',borderRadius:'4px',transition:'width .9s ease'}}/>
+              </div>
+              <div style={{display:'flex',gap:'4px',flexWrap:'wrap'}}>
+                {history.map((rs,ri)=>(
+                  <span key={ri} style={{background:rs[t.i]>0?t.color+'22':SUR2,border:'1px solid '+(rs[t.i]>0?t.color:BOR),borderRadius:'5px',padding:'1px 7px',fontSize:'0.7rem',color:rs[t.i]>0?t.color:MUT}}>R{ri+1}: {rs[t.i]}점</span>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div style={{display:'flex',gap:'10px',flexWrap:'wrap',justifyContent:'center'}}>
+        <button onClick={onAgain} className="bh" style={btn('var(--grad)',{padding:'14px 32px',fontSize:'0.98rem',borderRadius:'12px',boxShadow:'0 6px 20px color-mix(in srgb,var(--acc) 40%,transparent)'})}>🔄 같은 설정으로 다시</button>
+        <button onClick={onHome} className="bh" style={gBtn({padding:'12px 24px',borderRadius:'12px'})}>🏠 처음으로</button>
+      </div>
+    </div>
+  );
+}
+
+
+// ═══════════════════════════════
+// SINGLE SETUP SCREEN
+// ═══════════════════════════════
+function SingleSetupScreen({decks,onBack,onStart}){
+  const [deckId,setDeckId]=useState((decks[0]&&decks[0].id)||'');
+  const [cardsPerRound,setCardsPerRound]=useState(4);
+  const [timeLimit,setTimeLimit]=useState(60);
+  const [nickname,setNickname]=useState(()=>{try{return localStorage.getItem('cgame_single_nick')||'';}catch(e){return'';}});
+  const [previewTime,setPreviewTime]=useState(5);
+  const [layoutFlipped,setLayoutFlipped]=useState(false);
+  const [err,setErr]=useState('');
+  const selDeck=decks.find(d=>d.id===deckId);
+  const validMax=(selDeck&&selDeck.cards&&selDeck.cards.length)||0;
+  useEffect(()=>{if(validMax>0&&cardsPerRound>validMax)setCardsPerRound(Math.min(validMax,4));},[deckId,validMax]);
+  const launch=()=>{
+    if(!selDeck){setErr('카드 묶음을 선택해주세요.');return;}
+    if(!validMax){setErr('선택한 묶음에 카드가 없습니다.');return;}
+    if(!nickname.trim()){setErr('닉네임을 입력해주세요.');return;}
+    setErr('');
+    try{localStorage.setItem('cgame_single_nick',nickname.trim());}catch(e){}
+    onStart({deckId,deckName:selDeck.name,cardsPerRound,timeLimit,nickname:nickname.trim(),previewTime,layoutFlipped});
+  };
+  const timeLimits=[15,30,45,60,90,120,180];
+  return(
+    <div style={{minHeight:'100vh',background:BG,color:TXT,fontFamily:FF,padding:'18px 16px',overflowY:'auto'}}>
+      <div style={{maxWidth:'520px',margin:'0 auto'}}>
+        <div style={{display:'flex',alignItems:'center',gap:'10px',marginBottom:'24px'}}>
+          <button onClick={onBack} className="bh" style={gBtn({padding:'8px 14px',fontSize:'0.82rem',borderRadius:'8px'})}>← 뒤로</button>
+          <div><h2 style={{margin:0,fontFamily:FFT,fontSize:'1.7rem',letterSpacing:'-0.5px'}}>⏱️ 타임어택 설정</h2><p style={{margin:0,color:MUT,fontSize:'0.78rem'}}>시간 안에 모든 카드 짝을 맞춰보세요</p></div>
+        </div>
+        <div style={{display:'flex',flexDirection:'column',gap:'13px'}}>
+          <div style={card()}>
+            <p style={{margin:'0 0 10px',color:SUB,fontWeight:700,fontSize:'0.82rem',letterSpacing:'0.5px'}}>👤 닉네임</p>
+            <input value={nickname} onChange={e=>setNickname(e.target.value.slice(0,12))} placeholder="순위표에 표시될 이름을 입력하세요" style={{width:'100%',background:'var(--bg)',border:'2px solid '+(nickname.trim()?'var(--acc)':BOR2),borderRadius:'8px',padding:'12px 14px',color:TXT,fontFamily:FF,fontSize:'1rem',fontWeight:700,transition:'all .2s',boxSizing:'border-box'}}/>
+            <p style={{margin:'6px 0 0',color:MUT,fontSize:'0.72rem',textAlign:'right'}}>{nickname.length}/12</p>
+          </div>
+          <div style={card()}>
+            <p style={{margin:'0 0 12px',color:SUB,fontWeight:700,fontSize:'0.82rem'}}>🃏 카드 묶음</p>
+            {decks.length===0
+              ?<p style={{color:MUT,fontSize:'0.88rem',margin:0}}>카드 묶음이 없습니다.</p>
+              :<select value={deckId} onChange={e=>setDeckId(e.target.value)} style={{width:'100%',background:SUR2,border:'2px solid '+(deckId?'var(--acc)':BOR2),borderRadius:'10px',padding:'12px 14px',color:TXT,fontFamily:FF,fontSize:'0.92rem',fontWeight:700,cursor:'pointer',appearance:'none',WebkitAppearance:'none',backgroundImage:"url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2394A3B8' d='M6 8L1 3h10z'/%3E%3C/svg%3E\")",backgroundRepeat:'no-repeat',backgroundPosition:'right 14px center',transition:'all .2s'}}>
+                {decks.map(d=><option key={d.id} value={d.id}>{d.name} ({d.cards.length}쌍)</option>)}
+              </select>
+            }
+          </div>
+          {validMax>0&&(
+            <div style={card()}>
+              <p style={{margin:'0 0 5px',color:SUB,fontWeight:700,fontSize:'0.82rem'}}>🎴 카드 쌍 수</p>
+              <p style={{margin:'0 0 12px',color:MUT,fontSize:'0.78rem'}}>최대 {validMax}쌍 사용 가능</p>
+              <div style={{display:'flex',gap:'6px',flexWrap:'wrap'}}>
+                {Array.from({length:Math.max(validMax-1,0)},(_,i)=>i+2).map(n=>(
+                  <button key={n} onClick={()=>setCardsPerRound(n)} className="bh" style={{width:'42px',height:'42px',borderRadius:'9px',border:'none',cursor:'pointer',background:cardsPerRound===n?'linear-gradient(135deg,#F59E0B,#D97706)':SUR2,color:cardsPerRound===n?'white':TXT,fontWeight:700,fontSize:'0.9rem',fontFamily:FF,boxShadow:cardsPerRound===n?'0 3px 12px #F59E0B55':'none',transform:cardsPerRound===n?'scale(1.1)':'scale(1)',transition:'all .2s'}}>{n}</button>
+                ))}
+              </div>
+            </div>
+          )}
+          <div style={card()}>
+            <p style={{margin:'0 0 5px',color:SUB,fontWeight:700,fontSize:'0.82rem'}}>⏱️ 제한 시간</p>
+            <p style={{margin:'0 0 12px',color:MUT,fontSize:'0.78rem'}}>시간 안에 모든 짝을 맞추면 성공!</p>
+            <div style={{display:'flex',gap:'6px',flexWrap:'wrap'}}>
+              {timeLimits.map(t=>(
+                <button key={t} onClick={()=>setTimeLimit(t)} className="bh" style={{minWidth:'52px',height:'42px',borderRadius:'9px',border:'none',cursor:'pointer',padding:'0 10px',background:timeLimit===t?'linear-gradient(135deg,#6366F1,#4F46E5)':SUR2,color:timeLimit===t?'white':TXT,fontWeight:700,fontSize:'0.88rem',fontFamily:FF,boxShadow:timeLimit===t?'0 3px 12px #6366F155':'none',transform:timeLimit===t?'scale(1.1)':'scale(1)',transition:'all .2s'}}>
+                  {t<60?t+'초':t===60?'1분':t===90?'1분30':t===120?'2분':'3분'}
+                </button>
+              ))}
+            </div>
+            <div style={{marginTop:'12px',background:SUR2,borderRadius:'10px',padding:'11px 14px',display:'flex',gap:'20px',flexWrap:'wrap'}}>
+              {[['카드',cardsPerRound*2+'장'],['제한',timeLimit+'초'],['카드당',(timeLimit/cardsPerRound).toFixed(1)+'초']].map(([k,v])=>(
+                <div key={k}><span style={{color:MUT,fontSize:'0.78rem'}}>{k} </span><strong style={{color:TXT,fontSize:'0.9rem'}}>{v}</strong></div>
+              ))}
+            </div>
+          </div>
+          {err&&<div style={{background:'#EF444418',border:'1px solid #EF4444',borderRadius:'10px',padding:'11px 14px',color:'#EF4444',fontSize:'0.85rem'}}>{err}</div>}
+
+          <div style={card()}>
+            <p style={{margin:'0 0 5px',color:SUB,fontWeight:700,fontSize:'0.82rem',letterSpacing:'0.5px'}}>👁️ 카드 미리보기</p>
+            <p style={{margin:'0 0 12px',color:MUT,fontSize:'0.78rem'}}>게임 시작 전 모든 카드 앞면을 잠깐 보여줍니다</p>
+            <div style={{display:'flex',gap:'6px',flexWrap:'wrap'}}>
+              {[[0,'없음'],[3,'3초'],[5,'5초'],[10,'10초'],[15,'15초']].map(function(item){var t=item[0],label=item[1]; return(
+                <button key={t} onClick={()=>setPreviewTime(t)} className="bh" style={{minWidth:'52px',height:'38px',borderRadius:'9px',border:'none',cursor:'pointer',padding:'0 12px',background:previewTime===t?'linear-gradient(135deg,#8B5CF6,#7C3AED)':SUR2,color:previewTime===t?'white':TXT,fontWeight:700,fontSize:'0.85rem',fontFamily:FF,boxShadow:previewTime===t?'0 3px 12px #8B5CF655':'none',transform:previewTime===t?'scale(1.08)':'scale(1)',transition:'all .2s'}}>{label}</button>
+              );})}
+            </div>
+          </div>
+
+          <div style={card()}>
+            <p style={{margin:'0 0 5px',color:SUB,fontWeight:700,fontSize:'0.82rem',letterSpacing:'0.5px'}}>🔲 카드 배열 방향</p>
+            <p style={{margin:'0 0 12px',color:MUT,fontSize:'0.78rem'}}>카드를 가로로 넓게 펼칠지, 세로로 길게 배치할지 선택합니다</p>
+            <div style={{display:'flex',gap:'8px'}}>
+              {[[false,'☰  가로형','열 수가 행 수보다 많음'],[true,'☷  세로형','행 수가 열 수보다 많음']].map(function(item){var v=item[0],label=item[1],desc=item[2];return(
+                <button key={String(v)} onClick={()=>setLayoutFlipped(v)} className="bh" style={{flex:1,padding:'11px 8px',borderRadius:'10px',cursor:'pointer',fontFamily:FF,border:'2px solid '+(layoutFlipped===v?'#F59E0B':BOR2),background:layoutFlipped===v?'var(--sur2)':SUR,color:layoutFlipped===v?'#F59E0B':TXT,transition:'all .2s',textAlign:'center'}}>
+                  <div style={{fontWeight:700,fontSize:'0.95rem',marginBottom:'3px'}}>{label}</div>
+                  <div style={{fontSize:'0.72rem',color:MUT}}>{desc}</div>
+                </button>
+              );})}
+            </div>
+          </div>
+
+          <button onClick={launch} className="bh" style={btn('linear-gradient(135deg,#F59E0B,#D97706)',{padding:'16px',fontSize:'1.05rem',borderRadius:'14px',boxShadow:'0 8px 24px #F59E0B44',marginTop:'4px'})}>⏱️ 시작!</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════
+// SINGLE GAME SCREEN
+// ═══════════════════════════════
+function SingleGameScreen({config,decks,onEnd,onAbort}){
+  const deck=decks.find(function(d){return d.id===config.deckId;});
+  var buildCards=function(){
+    var valid=((deck&&deck.cards)||[]).filter(function(c){return c.a.content&&c.b.content;});
+    var chosen=[...valid].sort(()=>Math.random()-.5).slice(0,config.cardsPerRound);
+    return chosen.flatMap(function(p){return[
+      {uid:p.id+'_a',pairId:p.id,type:p.a.type,content:p.a.content,side:'a'},
+      {uid:p.id+'_b',pairId:p.id,type:p.b.type,content:p.b.content,side:'b'},
+    ];}).sort(()=>Math.random()-.5);
+  };
+  const [cards]=useState(buildCards);
+  const [selected,setSelected]=useState([]);
+  const [matched,setMatched]=useState([]);
+  const [shaking,setShaking]=useState([]);
+  const [processing,setProcessing]=useState(false);
+  const [done,setDone]=useState(false);
+  const pt=config.previewTime||0;
+  const [previewing,setPreviewing]=useState(pt>0);
+  const [previewLeft,setPreviewLeft]=useState(pt>0?pt:0);
+  const [timeLeft,setTimeLeft]=useState(config.timeLimit);
+  const [startTime]=useState(()=>Date.now());
+  const timerRef=useRef(null);
+  const gridAreaRef=useRef(null);
+  const [cardDim,setCardDim]=useState({w:70,h:93});
+
+  const layout=bestLayout(cards.length);
+  const flipLayout=(config.layoutFlipped)||false;
+  const cols=flipLayout?layout.rows:layout.cols;
+  const rows=flipLayout?layout.cols:layout.rows;
+  const pad=rows*cols-cards.length;
+  const padCells=Array.from({length:pad>0?pad:0},function(_,i){return{uid:'__pad_'+i,pad:true};});
+  const allCells=[...cards,...padCells];
+
+  useEffect(()=>{
+    const el=gridAreaRef.current; if(!el) return;
+    const measure=()=>{
+      const GAP=6;
+      const aw=el.clientWidth-GAP*(cols-1);
+      const ah=el.clientHeight-GAP*(rows-1);
+      const maxW=aw/cols; const maxH=ah/rows;
+      const w=Math.max(30,Math.min(maxW,maxH*0.75));
+      setCardDim({w,h:w/0.75});
+    };
+    measure();
+    const ro=new ResizeObserver(measure);
+    ro.observe(el);
+    return()=>ro.disconnect();
+  },[cols,rows]);
+
+  useEffect(()=>{
+    if(!previewing)return;
+    if(previewLeft<=0){setPreviewing(false);return;}
+    const t=setInterval(()=>{
+      setPreviewLeft(p=>{if(p<=1){clearInterval(t);setPreviewing(false);return 0;}return p-1;});
+    },1000);
+    return()=>clearInterval(t);
+  },[previewing]);
+
+  useEffect(()=>{
+    if(previewing||done)return;
+    timerRef.current=setInterval(()=>{
+      setTimeLeft(t=>{
+        if(t<=1){clearInterval(timerRef.current);setDone(true);setTimeout(()=>onEnd(false,null),600);return 0;}
+        return t-1;
+      });
+    },1000);
+    return()=>clearInterval(timerRef.current);
+  },[previewing,done]);
+
+  const handleClick=function(uid){
+    if(previewing||processing||done||matched.includes(uid)||selected.includes(uid)||selected.length>=2)return;
+    const ns=[...selected,uid]; setSelected(ns);
+    if(ns.length<2)return;
+    setProcessing(true);
+    const c1=cards.find(c=>c.uid===ns[0]),c2=cards.find(c=>c.uid===ns[1]);
+    setTimeout(()=>{
+      if(c1.pairId===c2.pairId){
+        setMatched(prev=>{
+          const nm=[...prev,...ns];
+          setSelected([]);setProcessing(false);
+          if(nm.length===cards.length){
+            clearInterval(timerRef.current);setDone(true);
+            setTimeout(()=>onEnd(true,Math.round((Date.now()-startTime)/1000)),400);
+          }
+          return nm;
+        });
+      }else{
+        setShaking(ns);
+        setTimeout(()=>{setSelected([]);setShaking([]);setProcessing(false);},680);
+      }
+    },750);
+  };
+
+  const isUrgent=!previewing&&timeLeft<=Math.ceil(config.timeLimit*0.25)&&timeLeft>0;
+  const ratio=previewing?1:timeLeft/config.timeLimit;
+  const barBg=previewing?'linear-gradient(90deg,#8B5CF6,#7C3AED)':ratio>0.5?'linear-gradient(90deg,#22D3EE,#06B6D4)':ratio>0.25?'linear-gradient(90deg,#FCD34D,#F59E0B)':'linear-gradient(90deg,#FCA5A5,#EF4444)';
+  const timerColor=previewing?'#8B5CF6':ratio>0.5?'#22D3EE':ratio>0.25?'#F59E0B':'#EF4444';
+  const mm=String(Math.floor(timeLeft/60)).padStart(2,'0');
+  const ss=String(timeLeft%60).padStart(2,'0');
+  const timeStr=mm+':'+ss;
+  const cW=cardDim.w,cH=cardDim.h,GAP=6;
+  const gridW=cols*cW+GAP*(cols-1);
+  const gridH=rows*cH+GAP*(rows-1);
+
+  return(
+    <div style={{height:'100vh',overflow:'hidden',background:BG,color:TXT,fontFamily:FF,padding:'8px',display:'flex',flexDirection:'column',boxSizing:'border-box'}}>
+      <div style={{background:SUR,borderRadius:'12px',border:'1px solid '+BOR,padding:'7px 12px',display:'flex',alignItems:'center',gap:'8px',marginBottom:'6px',flexShrink:0}}>
+        <button onClick={onAbort} className="bh" style={{background:'transparent',border:'1px solid '+BOR2,borderRadius:'7px',padding:'5px 10px',fontSize:'0.72rem',color:SUB,fontFamily:FF,cursor:'pointer',flexShrink:0}}>종료</button>
+        <div style={{flex:1,display:'flex',flexDirection:'column',gap:'3px',minWidth:0}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'8px'}}>
+            <span style={{fontSize:'0.74rem',color:MUT,fontWeight:600,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{config.deckName} · {config.cardsPerRound}쌍</span>
+            <span style={{fontSize:'0.74rem',color:MUT,whiteSpace:'nowrap',flexShrink:0}}>{matched.length/2}/{cards.length/2}쌍</span>
+          </div>
+          <div style={{height:'6px',background:SUR2,borderRadius:'4px',overflow:'hidden'}}>
+            <div style={{height:'100%',width:(ratio*100)+'%',background:barBg,borderRadius:'4px',transition:'width .3s linear,background .5s',boxShadow:ratio<=0.25&&!previewing?'0 0 10px #EF444499':'none',animation:isUrgent?'timerPulse .6s ease infinite':'none'}}/>
+          </div>
+        </div>
+        <div style={{background:isUrgent?'#EF444418':SUR2,border:'2px solid '+timerColor,borderRadius:'12px',padding:'5px 12px',flexShrink:0,animation:isUrgent?'timerPulse .6s ease infinite':'none',transition:'all .3s'}}>
+          <span style={{fontFamily:FFT,fontSize:'1.25rem',color:timerColor,letterSpacing:'1px'}}>{previewing?'👁️ '+previewLeft+'초':timeStr}</span>
+        </div>
+      </div>
+      <div ref={gridAreaRef} style={{flex:1,minHeight:0,display:'flex',alignItems:'center',justifyContent:'center',overflow:'hidden',position:'relative'}}>
+        {previewing&&(
+          <div style={{position:'absolute',top:'8px',left:'50%',transform:'translateX(-50%)',zIndex:20,whiteSpace:'nowrap',padding:'7px 20px',borderRadius:'20px',background:'linear-gradient(135deg,#8B5CF6,#7C3AED)',fontSize:'0.88rem',fontWeight:700,color:'white',animation:'slideDown .22s ease',boxShadow:'0 4px 16px rgba(0,0,0,.35)',display:'flex',alignItems:'center',gap:'8px'}}>
+            <span>👁️ 미리보기</span>
+            <span style={{background:'rgba(0,0,0,.25)',borderRadius:'8px',padding:'2px 10px',fontFamily:FFT,fontSize:'1.1rem',animation:'timerPulse .8s ease infinite'}}>{previewLeft}초</span>
+            <span>후 시작!</span>
+          </div>
+        )}
+        <div style={{display:'grid',gridTemplateColumns:'repeat('+cols+','+cW+'px)',gridTemplateRows:'repeat('+rows+','+cH+'px)',gap:GAP+'px',width:gridW+'px',height:gridH+'px',flexShrink:0}}>
+          {allCells.map(function(c,idx){
+            if(c.pad) return(
+              <div key={c.uid} style={{width:cW+'px',height:cH+'px',borderRadius:'9px',border:'2px dashed '+BOR,opacity:.2}}/>
+            );
+            const flipped=previewing||selected.includes(c.uid)||matched.includes(c.uid);
+            const isMatched=matched.includes(c.uid);
+            const sc=CARD_SIDE_COLOR[c.side];
+            const numLabel=CARD_NUMS[idx]||(idx+1);
+            const fz='clamp(.55rem,'+(cW*0.115)+'px,1.1rem)';
+            return(
+              <div key={c.uid} onClick={()=>handleClick(c.uid)} style={{width:cW+'px',height:cH+'px',perspective:'700px',cursor:previewing||isMatched||done?'default':'pointer',animation:shaking.includes(c.uid)?'shake .6s ease':'none',flexShrink:0}}>
+                <div style={{position:'relative',width:'100%',height:'100%',transformStyle:'preserve-3d',transition:'transform .45s cubic-bezier(.4,0,.2,1)',transform:flipped?'rotateY(180deg)':'rotateY(0deg)'}}>
+                  <div style={{position:'absolute',inset:0,backfaceVisibility:'hidden',WebkitBackfaceVisibility:'hidden',borderRadius:'9px',background:'var(--c1)',border:'2px solid var(--cb)',display:'flex',alignItems:'center',justifyContent:'center',boxShadow:'0 3px 12px rgba(0,0,0,.3)',overflow:'hidden'}}>
+                    <span style={{fontSize:'clamp(1rem,'+(cW*0.28)+'px,2.8rem)',fontWeight:900,opacity:.8,userSelect:'none',color:'white',textShadow:'0 2px 8px rgba(0,0,0,.4)'}}>{numLabel}</span>
+                  </div>
+                  <div style={{position:'absolute',inset:0,backfaceVisibility:'hidden',WebkitBackfaceVisibility:'hidden',transform:'rotateY(180deg)',borderRadius:'9px',background:isMatched?'linear-gradient(135deg,#F59E0BCC,#D97706AA)':sc[0],border:'2px solid '+(isMatched?'#F59E0B':sc[1]),display:'flex',alignItems:'center',justifyContent:'center',padding:Math.max(4,cW*0.07)+'px',overflow:'hidden',boxShadow:isMatched?'0 0 18px #F59E0B55':'0 3px 10px '+sc[1]+'55',animation:isMatched?'popIn .35s ease':'none'}}>
+                    {c.type==='image'&&c.content
+                      ?<img src={c.content} alt="" style={{width:'100%',height:'100%',objectFit:'contain',borderRadius:'6px'}}/>
+                      :<span style={{color:isMatched?'white':sc[2],fontWeight:700,fontSize:fz,textAlign:'center',wordBreak:'break-all',fontFamily:FF,lineHeight:1.3}}>{c.content}</span>
+                    }
+                    <span style={{position:'absolute',bottom:'3px',left:'4px',fontSize:'clamp(.4rem,'+(cW*0.072)+'px,.62rem)',color:isMatched?'rgba(255,255,255,.6)':sc[2],opacity:.5,userSelect:'none',lineHeight:1}}>{numLabel}</span>
+                    {isMatched&&<div style={{position:'absolute',top:'3px',right:'3px',width:'14px',height:'14px',background:'rgba(0,0,0,.25)',borderRadius:'50%',display:'flex',alignItems:'center',justifyContent:'center',fontSize:'0.55rem',color:'white'}}>✓</div>}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SingleResultScreen({result,records,onRetry,onSetup,onHome}){
+  const {success,elapsed,config}=result;
+  const sameRecords=records.filter(r=>r.deckId===config.deckId&&r.cardsPerRound===config.cardsPerRound&&r.success&&r.elapsed!=null).sort((a,b)=>a.elapsed-b.elapsed);
+  const best=sameRecords[0];
+  const isBest=success&&best&&best.elapsed===elapsed;
+  const fmtTime=s=>{if(s==null)return'-';const m=Math.floor(s/60),sec=s%60;return m>0?m+'분 '+sec+'초':sec+'초';};
+  return(
+    <div style={{minHeight:'100vh',background:BG,color:TXT,fontFamily:FF,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:'24px',overflowY:'auto'}}>
+      <div style={{textAlign:'center',marginBottom:'32px',animation:'popIn .5s ease'}}>
+        <div style={{fontSize:'4.5rem',marginBottom:'10px'}}>{success?'🎉':'⌛'}</div>
+        <h1 style={{fontFamily:FFT,fontSize:'clamp(2rem,6vw,3rem)',margin:'0 0 6px',letterSpacing:'-1px'}}>{success?'성공!':'시간 초과'}</h1>
+        <p style={{color:MUT,margin:0,fontSize:'0.88rem'}}>{config.deckName} · {config.cardsPerRound}쌍 · {config.timeLimit}초 제한</p>
+      </div>
+      <div style={{...card({padding:'24px',marginBottom:'24px',textAlign:'center',minWidth:'260px',maxWidth:'360px',width:'100%'}),background:success?'linear-gradient(135deg,#F59E0B12,#D9770606)':'linear-gradient(135deg,#EF444412,#B91C1C06)',border:'1px solid '+(success?'#F59E0B44':'#EF444444')}}>
+        {success?(
+          <React.Fragment>
+            <p style={{margin:'0 0 4px',color:MUT,fontSize:'0.8rem'}}>완료 시간</p>
+            <div style={{fontFamily:FFT,fontSize:'3rem',color:'#F59E0B',letterSpacing:'-1px',animation:'countIn .4s ease'}}>{fmtTime(elapsed)}</div>
+            {isBest&&<div style={{background:'linear-gradient(135deg,#F59E0B,#D97706)',borderRadius:'8px',padding:'5px 14px',display:'inline-block',marginTop:'10px',fontSize:'0.78rem',fontWeight:700,color:'white'}}>🏆 신기록!</div>}
+            {!isBest&&best&&<p style={{margin:'10px 0 0',color:MUT,fontSize:'0.8rem'}}>최고 기록: <strong style={{color:TXT}}>{fmtTime(best.elapsed)}</strong></p>}
+          </React.Fragment>
+        ):(
+          <React.Fragment>
+            <p style={{margin:'0 0 8px',color:MUT,fontSize:'0.88rem'}}>제한 시간 {config.timeLimit}초를 초과했습니다</p>
+            {best&&<p style={{margin:0,color:MUT,fontSize:'0.8rem'}}>현재 최고 기록: <strong style={{color:'#F59E0B'}}>{fmtTime(best.elapsed)}</strong></p>}
+          </React.Fragment>
+        )}
+      </div>
+      {sameRecords.length>0&&(
+        <div style={{width:'100%',maxWidth:'360px',marginBottom:'24px'}}>
+          <p style={{margin:'0 0 8px',color:SUB,fontWeight:700,fontSize:'0.78rem',letterSpacing:'0.5px'}}>🏅 이 설정 최고 기록 TOP 5</p>
+          {sameRecords.slice(0,5).map((r,i)=>(
+            <div key={r.id} style={{...card({padding:'9px 14px',marginBottom:'5px',display:'flex',alignItems:'center',gap:'10px'}),background:i===0?'linear-gradient(135deg,#F59E0B12,transparent)':SUR,border:'1px solid '+(i===0?'#F59E0B44':BOR)}}>
+              <span style={{fontSize:'1rem',width:'22px',textAlign:'center'}}>{['🥇','🥈','🥉'][i]||(i+1)}</span>
+              <span style={{fontWeight:700,fontSize:'0.88rem',color:i===0?'#F59E0B':TXT,maxWidth:'80px',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{r.nickname||'익명'}</span>
+              <span style={{flex:1,fontFamily:FFT,fontSize:'1rem',color:i===0?'#F59E0B':TXT,textAlign:'right'}}>{fmtTime(r.elapsed)}</span>
+              <span style={{color:MUT,fontSize:'0.72rem'}}>{new Date(r.date).toLocaleDateString('ko-KR',{month:'short',day:'numeric'})}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <div style={{display:'flex',flexDirection:'column',gap:'9px',width:'100%',maxWidth:'260px'}}>
+        <button onClick={onRetry} className="bh" style={btn('linear-gradient(135deg,#F59E0B,#D97706)',{padding:'14px',fontSize:'0.98rem',borderRadius:'12px',boxShadow:'0 6px 20px #F59E0B44'})}>🔄 다시 도전</button>
+        <button onClick={onSetup} className="bh" style={gBtn({padding:'12px',borderRadius:'12px',textAlign:'center'})}>⚙️ 설정 변경</button>
+        <button onClick={onHome} className="bh" style={gBtn({padding:'12px',borderRadius:'12px',textAlign:'center'})}>🏠 처음으로</button>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════
+// SINGLE RECORDS SCREEN
+// ═══════════════════════════════
+function SingleRecordsScreen({records,decks,onBack,onClear}){
+  const [confirmClear,setConfirmClear]=useState(false);
+  const fmtTime=s=>{if(s==null)return'-';const m=Math.floor(s/60),sec=s%60;return m>0?m+'분 '+sec+'초':sec+'초';};
+  const groups={};
+  records.forEach(r=>{const key=r.deckId+'_'+r.cardsPerRound;if(!groups[key])groups[key]={deckName:r.deckName,cardsPerRound:r.cardsPerRound,records:[]};groups[key].records.push(r);});
+  return(
+    <div style={{minHeight:'100vh',background:BG,color:TXT,fontFamily:FF,padding:'18px 16px',overflowY:'auto'}}>
+      <div style={{maxWidth:'560px',margin:'0 auto'}}>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:'24px',gap:'10px',flexWrap:'wrap'}}>
+          <div style={{display:'flex',alignItems:'center',gap:'10px'}}>
+            <button onClick={onBack} className="bh" style={gBtn({padding:'8px 14px',fontSize:'0.82rem',borderRadius:'8px'})}>← 뒤로</button>
+            <div><h2 style={{margin:0,fontFamily:FFT,fontSize:'1.7rem',letterSpacing:'-0.5px'}}>📊 타임어택 기록</h2><p style={{margin:0,color:MUT,fontSize:'0.78rem'}}>총 {records.length}회 플레이</p></div>
+          </div>
+          {records.length>0&&(confirmClear
+            ?<div style={{display:'flex',gap:'6px'}}>
+              <button onClick={()=>{onClear();setConfirmClear(false);}} className="bh" style={btn('#EF4444',{padding:'7px 14px',fontSize:'0.78rem',borderRadius:'7px'})}>삭제 확인</button>
+              <button onClick={()=>setConfirmClear(false)} className="bh" style={gBtn({padding:'7px 12px',fontSize:'0.78rem',borderRadius:'7px'})}>취소</button>
+            </div>
+            :<button onClick={()=>setConfirmClear(true)} className="bh" style={gBtn({padding:'7px 14px',fontSize:'0.78rem',borderRadius:'7px',color:'#EF4444',borderColor:'#EF444444'})}>🗑️ 전체 삭제</button>
+          )}
+        </div>
+        {records.length===0
+          ?<div style={{...card({textAlign:'center',padding:'48px 24px'})}}>
+            <div style={{fontSize:'3rem',marginBottom:'12px'}}>📭</div>
+            <p style={{color:MUT,margin:0,fontSize:'0.92rem'}}>아직 기록이 없습니다.</p>
+            <p style={{color:BOR2,margin:'4px 0 0',fontSize:'0.78rem'}}>타임어택에서 플레이하면 기록이 쌓여요!</p>
+          </div>
+          :Object.entries(groups).map(([key,g])=>{
+            const successes=g.records.filter(r=>r.success&&r.elapsed!=null).sort((a,b)=>a.elapsed-b.elapsed);
+            const best=successes[0];
+            return(
+              <div key={key} style={{...card({marginBottom:'13px'})}}>
+                <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:'12px',flexWrap:'wrap',gap:'8px'}}>
+                  <div>
+                    <p style={{margin:0,fontWeight:700,fontSize:'0.96rem'}}>{g.deckName}</p>
+                    <p style={{margin:0,color:MUT,fontSize:'0.78rem'}}>{g.cardsPerRound}쌍 · {g.records.length}회 플레이 · {successes.length}회 성공</p>
+                  </div>
+                  {best&&<div style={{background:'linear-gradient(135deg,#F59E0B22,#D9770611)',border:'1px solid #F59E0B44',borderRadius:'10px',padding:'6px 14px',textAlign:'center'}}>
+                    <p style={{margin:0,color:MUT,fontSize:'0.65rem',fontWeight:700}}>최고 기록</p>
+                    <p style={{margin:0,fontFamily:FFT,fontSize:'1.2rem',color:'#F59E0B'}}>{fmtTime(best.elapsed)}</p>
+                  </div>}
+                </div>
+                {successes.length>0&&<div style={{display:'flex',flexDirection:'column',gap:'5px'}}>
+                  {successes.slice(0,5).map((r,i)=>(
+                    <div key={r.id} style={{display:'flex',alignItems:'center',gap:'10px',background:i===0?'linear-gradient(135deg,#F59E0B0E,transparent)':SUR2,borderRadius:'8px',padding:'7px 11px',border:'1px solid '+(i===0?'#F59E0B33':BOR)}}>
+                      <span style={{fontSize:'0.9rem',width:'20px',textAlign:'center'}}>{['🥇','🥈','🥉'][i]||(i+1)}</span>
+                      <span style={{fontWeight:700,fontSize:'0.85rem',color:i===0?'#F59E0B':TXT,maxWidth:'72px',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{r.nickname||'익명'}</span>
+                      <span style={{flex:1,fontFamily:FFT,fontSize:'1rem',color:i===0?'#F59E0B':TXT,textAlign:'right'}}>{fmtTime(r.elapsed)}</span>
+                      <span style={{color:MUT,fontSize:'0.7rem'}}>{r.timeLimit}초 제한</span>
+                      <span style={{color:BOR2,fontSize:'0.7rem'}}>{new Date(r.date).toLocaleDateString('ko-KR',{month:'short',day:'numeric'})}</span>
+                    </div>
+                  ))}
+                </div>}
+                {g.records.filter(r=>!r.success).length>0&&<p style={{margin:'8px 0 0',color:MUT,fontSize:'0.75rem'}}>시간 초과 {g.records.filter(r=>!r.success).length}회</p>}
+              </div>
+            );
+          })
+        }
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+</script>
+</body>
+</html>
